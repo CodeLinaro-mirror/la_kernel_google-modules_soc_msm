@@ -1,0 +1,60 @@
+KCONFIG_EXT_PREFIX=${DEVICE_MODULES_DIR}
+# TODO(b/231473697): use realpath --relative-to
+# rel_path does not work with Kleaf --config=local builds because
+# rel_path is not simplified enough (e.g. the following evaluates to
+# ../../__main__ in Kleaf, which does not work in non-sandbox builds).
+# Hence use rel_path2 so it evaluates to a simpler path ../
+KCONFIG_EXT_MODULES_PREFIX=$(rel_path2 ${ROOT_DIR} ${KERNEL_DIR})/
+
+. ${ROOT_DIR}/${KERNEL_DIR}/build.config.common
+. ${ROOT_DIR}/${KERNEL_DIR}/build.config.aarch64
+
+DEFCONFIG=sw5100_gki_defconfig
+
+PRE_DEFCONFIG_CMDS="KCONFIG_CONFIG=${ROOT_DIR}/${KERNEL_DIR}/arch/arm64/configs/${DEFCONFIG} \
+${ROOT_DIR}/${KERNEL_DIR}/scripts/kconfig/merge_config.sh -m -r \
+${ROOT_DIR}/${KERNEL_DIR}/arch/arm64/configs/gki_defconfig ${GKI_FRAGMENT_DEFCONFIG}"
+
+POST_DEFCONFIG_CMDS="rm ${ROOT_DIR}/${KERNEL_DIR}/arch/arm64/configs/${DEFCONFIG}"
+
+MAKE_GOALS="
+vendor/qcom/monaco.dtb
+vendor/qcom/monacop.dtb
+"
+KERNEL_BINARY=Image
+
+BUILD_BOOT_IMG=1
+BUILD_INITRAMFS=1
+BUILD_VENDOR_KERNEL_BOOT=1
+LZ4_RAMDISK=1
+BOOT_IMAGE_HEADER_VERSION=4
+TRIM_UNUSED_MODULES=1
+MODULES_LIST=${DEVICE_MODULES_DIR}/vendor_kernel_boot_modules.sw5100
+VENDOR_DLKM_MODULES_LIST=${DEVICE_MODULES_DIR}/vendor_dlkm_modules.sw5100
+VENDOR_DLKM_MODULES_BLOCKLIST=${DEVICE_MODULES_DIR}/vendor_dlkm.blocklist.sw5100
+
+FILES="
+vendor/qcom/monaco.dtb
+vendor/qcom/monacop.dtb
+"
+
+EXT_MODULES="
+private/msm-google-modules/dataipa/drivers/platform/msm
+private/msm-google-modules/data-kernel/core
+private/msm-google-modules/display/msm
+private/msm-google-modules/video
+"
+
+if false; then
+EXT_MODULES+="
+private/msm-google-modules/graphics
+private/msm-google-modules/mmrm-driver
+"
+fi
+
+# Prevent GKI kernel build from overwriting our kernel-uapi-headers.tar.gz file
+GKI_SKIP_CP_KERNEL_HDR=1
+
+if [[ -n "${GKI_BUILD_CONFIG_FRAGMENT}" ]]; then
+  . ${GKI_BUILD_CONFIG_FRAGMENT}
+fi
