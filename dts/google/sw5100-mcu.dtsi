@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: GPL-2.0
+
+// MCU root node and common definitions, available at /proc/device-tree/mcu.
+/ {
+	mcu_root {
+		target-path = "/";
+		__overlay__ {
+			mcu: mcu {};
+		};
+	};
+};
