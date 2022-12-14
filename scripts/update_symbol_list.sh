@@ -209,7 +209,7 @@ function update_aosp_symlist() {
 
   # Rollback to the original branch/commit
   if [[ -n "${AOSP_CUR_BRANCH_OR_SHA1}" ]]; then
-    git --quiet -C ${GKI_KERNEL_DIR} checkout ${AOSP_CUR_BRANCH_OR_SHA1}
+    git -C ${GKI_KERNEL_DIR} checkout --quiet ${AOSP_CUR_BRANCH_OR_SHA1}
   fi
 }
 
