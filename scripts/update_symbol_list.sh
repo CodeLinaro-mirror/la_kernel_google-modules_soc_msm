@@ -77,7 +77,7 @@ function verify_aosp_tree {
   fi
 
   if [[ "${CONTINUE_AFTER_REBASE}" = "0" ]]; then
-    if git branch | grep "\<${FOR_AOSP_PUSH_BRANCH}\>" 2>&1 >/dev/null; then
+    if git branch | grep "\<${FOR_AOSP_PUSH_BRANCH}\>" > /dev/null 2>&1; then
       echo "The branch '${FOR_AOSP_PUSH_BRANCH}' already exists in ${GKI_KERNEL_DIR}/. Please delete" >&2
       echo "this branch (git branch -D ${FOR_AOSP_PUSH_BRANCH}) before continuing." >&2
       exit 1
