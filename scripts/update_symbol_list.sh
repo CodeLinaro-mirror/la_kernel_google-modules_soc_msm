@@ -146,6 +146,12 @@ function commit_symbol_list_update() {
 
   pushd ${GKI_KERNEL_DIR} > /dev/null
 
+  if ! git cat-file -e \
+          ${GKI_KERNEL_REMOTE}/${GKI_KERNEL_BRANCH}:${SYMBOL_LIST} \
+          > /dev/null 2>&1; then
+    git add ${SYMBOL_LIST}
+  fi
+
   git commit --quiet -s -F ${COMMIT_TEXT} -- android/
   commit_ret=$?
   rm -f ${COMMIT_TEXT}
@@ -198,7 +204,7 @@ function update_aosp_symlist() {
   # together when preparing for the AOSP ABI update. This retains all symbols
   # in the aosp version of the device kernel symbol list.
   git -C ${GKI_KERNEL_DIR} show ${GKI_KERNEL_REMOTE}/${GKI_KERNEL_BRANCH}:"${SYMBOL_LIST}" \
-    > ${gki_kernel_symlist}
+    > ${gki_kernel_symlist} 2>/dev/null
   extract_device_symbols 0 "${device_kernel_symlist}"
   merge_and_sort_symbol_lists "${gki_kernel_symlist}" "${device_kernel_symlist}"
 
@@ -237,6 +243,10 @@ function extract_device_symbols {
   # Need to copy over the vmlinux to be under the same directory as we point
   # extract_symbols to.
   cp ${DIST_DIR}/vmlinux ${VMLINUX_TMP}
+
+  if ! [[ -f "${symbol_list}" ]]; then
+    touch ${symbol_list}
+  fi
 
   PATH=${PATH}:${clang_prebuilt_bin}
   build/abi/extract_symbols              \
