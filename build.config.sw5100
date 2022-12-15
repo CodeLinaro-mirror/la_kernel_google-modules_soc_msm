@@ -42,11 +42,11 @@ EXT_MODULES="
 private/msm-google-modules/dataipa/drivers/platform/msm
 private/msm-google-modules/data-kernel/core
 private/msm-google-modules/display/msm
+private/msm-google-modules/graphics
 "
 
 if false; then
 EXT_MODULES+="
-private/msm-google-modules/graphics
 private/msm-google-modules/mmrm-driver
 private/msm-google-modules/video
 "
