@@ -1,14 +1,14 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0
 #
-# Update the pixelwatch symbol list and prepare a suitable commit
+# Update the general symbol list and prepare a suitable commit
 # message for AOSP submission.
 
 GKI_KERNEL_DIR="common"
 GKI_KERNEL_REMOTE="aosp"
 GKI_KERNEL_BRANCH=$(. ${GKI_KERNEL_DIR}/build.config.constants && echo ${BRANCH})
 DEVICE_KERNEL_DIR="private/msm-google"
-SYMBOL_LIST="android/abi_gki_aarch64_pixelwatch"
+SYMBOL_LIST="android/abi_gki_aarch64_general"
 OUT_DIR="out/${GKI_KERNEL_BRANCH}"
 DIST_DIR=${OUT_DIR}/dist
 VMLINUX_TMP=${OUT_DIR}/private/vmlinux
@@ -133,7 +133,7 @@ function make_symbol_list_commit_text() {
   COMMIT_TEXT=$(mktemp -t symlist_commit_text.XXXXX)
   echo "ANDROID: GKI: Update the ABI symbol list" > ${COMMIT_TEXT}
   echo >> ${COMMIT_TEXT}
-  echo "Update the pixelwatch symbol list." >> ${COMMIT_TEXT}
+  echo "Update the general symbol list." >> ${COMMIT_TEXT}
   echo >> ${COMMIT_TEXT}
   echo "Bug: ${BUG}" >> ${COMMIT_TEXT}
   if [[ -n "${CHANGE_ID}" ]]; then
