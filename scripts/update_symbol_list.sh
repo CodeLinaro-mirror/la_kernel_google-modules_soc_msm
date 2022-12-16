@@ -131,7 +131,7 @@ EOF
 
 function make_symbol_list_commit_text() {
   COMMIT_TEXT=$(mktemp -t symlist_commit_text.XXXXX)
-  echo "ANDROID: Update the ABI symbol list" > ${COMMIT_TEXT}
+  echo "ANDROID: GKI: Update the ABI symbol list" > ${COMMIT_TEXT}
   echo >> ${COMMIT_TEXT}
   echo "Update the pixelwatch symbol list." >> ${COMMIT_TEXT}
   echo >> ${COMMIT_TEXT}
