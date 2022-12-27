@@ -27,6 +27,7 @@ function usage() {
     USAGE: $0 [-p|--prepare-aosp-symlist BUG_NUMBER] [-c|--continue] [--change-id CHANGE_ID]
     -p | --prepare-aosp-symlist BUG_NUMBER   Update the AOSP symbol list in ${GKI_KERNEL_DIR}/
                                              and create a commit with the provided BUG_NUMBER.
+    -d | --device DEVICE_NAME                Device to build kernel modules for (e.g. eos, p11).
     -c | --continue                          Continue after a rebase failure
     --change-id CHANGE_ID                    Use this Change-Id when creating the AOSP commit.
 EOF
@@ -276,6 +277,9 @@ function build_kernel_binaries() {
 }
 
 function read_args() {
+  local next
+  local device_name
+
   while [[ $# -gt 0 ]]; do
     next="$1"
 
@@ -299,6 +303,14 @@ function read_args() {
         fi
         shift
         ;;
+      -d|--device)
+        device_name="$2"
+        DEVICE_KERNEL_BUILD_CONFIG="private/devices/google/${device_name}/build.config.${device_name}"
+        if ! [[ -f "${DEVICE_KERNEL_BUILD_CONFIG}" ]]; then
+          exit_if_error 1 "${device_name} not supported; ${DEVICE_KERNEL_BUILD_CONFIG} not found"
+        fi
+        shift
+        ;;
       -h|--help)
         usage
         exit 0
@@ -315,13 +327,12 @@ function read_args() {
     echo "ERROR: --prepare-aosp-symlist is required if --continue is set" >&2
     usage
     exit 1
+  elif [[ -z "${DEVICE_KERNEL_BUILD_CONFIG}" ]]; then
+    echo "ERROR: --device is a required argument" >&2
+    usage
+    exit 1
   fi
 }
-
-if [[ -z "${DEVICE_KERNEL_BUILD_CONFIG}" ]]; then
-  echo "DEVICE_KERNEL_BUILD_CONFIG must be specified to update the symbol list properly" >&2
-  exit 1
-fi
 
 read_args "$@"
 
