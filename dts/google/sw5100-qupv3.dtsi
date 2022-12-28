@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: GPL-2.0
+
+#include <dt-bindings/clock/qcom,gcc-monaco.h>
+#include <dt-bindings/interconnect/qcom,monaco.h>
+
+&soc {
+	qupv3_se7_2uart_a: qcom,qup_uart_a@4a9c000 {
+		compatible = "qcom,msm-geni-serial-hs";
+		reg = <0x4a9c000 0x4000>;
+		reg-names = "se_phys";
+		interrupts = <GIC_SPI 334 IRQ_TYPE_LEVEL_HIGH>;
+		clock-names = "se-clk", "m-ahb", "s-ahb";
+		clocks = <&gcc GCC_QUPV3_WRAP0_S7_CLK>,
+			<&gcc GCC_QUPV3_WRAP_0_M_AHB_CLK>,
+			<&gcc GCC_QUPV3_WRAP_0_S_AHB_CLK>;
+		pinctrl-names = "active", "sleep";
+		pinctrl-0 = <&qupv3_se7_2uart_active_L2_a
+			&qupv3_se7_2uart_active_L3_a>;
+		pinctrl-1 = <&qupv3_se7_2uart_active_L2_a
+			&qupv3_se7_2uart_active_L3_a>;
+		qcom,wrapper-core = <&qupv3_0>;
+		status = "disabled";
+	};
+
+	qupv3_se7_2uart_b: qcom,qup_uart_b@4a9c000 {
+		compatible = "qcom,msm-geni-serial-hs";
+		reg = <0x4a9c000 0x4000>;
+		reg-names = "se_phys";
+		interrupts = <GIC_SPI 334 IRQ_TYPE_LEVEL_HIGH>;
+		clock-names = "se-clk", "m-ahb", "s-ahb";
+		clocks = <&gcc GCC_QUPV3_WRAP0_S7_CLK>,
+			<&gcc GCC_QUPV3_WRAP_0_M_AHB_CLK>,
+			<&gcc GCC_QUPV3_WRAP_0_S_AHB_CLK>;
+		pinctrl-names = "active", "sleep";
+		pinctrl-0 = <&qupv3_se7_2uart_active_L2_b
+			&qupv3_se7_2uart_active_L3_b>;
+		pinctrl-1 = <&qupv3_se7_2uart_active_L2_b
+			&qupv3_se7_2uart_active_L3_b>;
+		qcom,wrapper-core = <&qupv3_0>;
+		status = "disabled";
+	};
+};

@@ -4,6 +4,26 @@
 // boot_images/QcomPkg/SocPkg/AthertonPkg/LA./uefiplat.cfg
 // and OEM_pil_subsys_load_region_size
 // trustzone_images/ssg/securemsm/trustzone/qsee/mink/oem/config/atherton/oem_config.xml
+&{/reserved-memory/video_region@50900000} {
+	status = "disabled";
+};
+
+&{/reserved-memory/adsp_regions@51000000} {
+	status = "disabled";
+};
+
+&{/reserved-memory/ips_fw_region@52900000} {
+	status = "disabled";
+};
+
+&{/reserved-memory/ipa_gsi_region@52910000} {
+	status = "disabled";
+};
+
+&{/reserved-memory/gpu_region@52915000} {
+	status = "disabled";
+};
+
 / {
 	fragment@reserved-memory {
 		target-path = "/reserved-memory";
@@ -15,71 +35,51 @@
 				reg = <0x0 0x4AB00000 0x0 0x7E00000>;
 			};
 
-			pil_video_region@50900000 {
-				status = "disabled";
-			};
-
-			pil_video_mem: pil_video_region@52900000 {
+			video_mem: video_region@52900000 {
 				no-map;
-				reg = <0x0 0x52900000 0x0 0x500000>;
+				reg = <0x0 0x52900000 0x0 0x700000>;
 			};
 
-			adsp_regions@50E00000 {
-				status = "disabled";
-			};
-
-			pil_adsp_mem: adsp_regions@52E00000 {
+			pil_adsp_mem: adsp_regions@53000000 {
 				no-map;
-				reg = <0x0 0x52E00000 0x0 0x1900000>;
-			};
-
-			ips_fw_region@52700000 {
-				status = "disabled";
+				reg = <0x0 0x53000000 0x0 0x1900000>;
 			};
 
 			pil_ipa_fw_mem: ips_fw_region@54700000 {
 				no-map;
-				reg = <0x0 0x54700000 0x0 0x10000>;
-			};
-
-			ipa_gsi_region@52710000 {
-				status = "disabled";
+				reg = <0x0 0x54900000 0x0 0x10000>;
 			};
 
 			pil_ipa_gsi_mem: ipa_gsi_region@54710000 {
 				no-map;
-				reg = <0x0 0x54710000 0x0 0x5000>;
-			};
-
-			gpu_region@52715000 {
-				status = "disabled";
+				reg = <0x0 0x54910000 0x0 0x5000>;
 			};
 
 			pil_gpu_mem: gpu_region@54715000 {
 				no-map;
-				reg = <0x00 0x54715000 0x0 0x2000>;
+				reg = <0x00 0x54915000 0x0 0x2000>;
 			};
 		};
 	};
 };
 
+&msm_vidc {
+	memory-region = <&video_mem>;
+};
+
+&adsp_pas {
+	memory-region = <&pil_adsp_mem>;
+};
+
+&ipa_hw {
+	memory-region = <&pil_ipa_fw_mem>;
+};
+
+&pil_gpu {
+	memory-region = <&pil_gpu_mem>;
+};
+
 &soc {
-	qcom,venus@5ab0000 {
-		memory-region = <&pil_video_mem>;
-	};
-
-        qcom,lpass@ab00000 {
-		memory-region = <&pil_adsp_mem>;
-	};
-
-        qcom,ipa_fws {
-		memory-region = <&pil_ipa_fw_mem>;
-        };
-
-        qcom,kgsl-hyp {
-		memory-region = <&pil_gpu_mem>;
-        };
-
 	modemsmem {
 		compatible = "modemsmem";
 	};

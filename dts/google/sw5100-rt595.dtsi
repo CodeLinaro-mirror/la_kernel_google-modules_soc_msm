@@ -2,7 +2,6 @@
 // base on: monaco-standalone-idp-v1.dtsi
 
 #include "../vendor/qcom/monaco-thermal-overlay.dtsi"
-//#include "qcom-base/audio/monaco-audio-overlay.dtsi"
 #include <dt-bindings/iio/qcom,spmi-adc5-gen3-pm5100.h>
 #include <dt-bindings/iio/qti_power_supply_iio.h>
 #include <dt-bindings/clock/qcom,rpmcc.h>

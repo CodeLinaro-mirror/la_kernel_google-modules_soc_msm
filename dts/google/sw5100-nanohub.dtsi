@@ -27,9 +27,8 @@
 &qupv3_se4_spi {
 	#address-cells = <1>;
 	#size-cells = <0>;
-	pinctrl-names = "default", "sleep";
-	pinctrl-0 = <&qupv3_se4_spi_active>, <&qupv3_se4_spi_cs0_active>;
-	pinctrl-1 = <&qupv3_se4_spi_active>, <&qupv3_se4_spi_cs0_active>;
+	pinctrl-1 = <&qupv3_se4_spi_mosi_active>, <&qupv3_se4_spi_miso_active>,
+		<&qupv3_se4_spi_clk_active>, <&qupv3_se4_spi_cs_active>;
 	status = "ok";
 
 	sensorhub: sensorhub@0 {
