@@ -18,10 +18,7 @@ ${GKI_FRAGMENT_DEFCONFIG}"
 
 POST_DEFCONFIG_CMDS="rm ${ROOT_DIR}/${KERNEL_DIR}/arch/arm64/configs/${DEFCONFIG}"
 
-MAKE_GOALS="
-google-dts-base/sw5100.dtb
-google-dts-base/sw5100-btwifi.dtb
-"
+MAKE_GOALS=""
 KERNEL_BINARY=Image
 
 BUILD_BOOT_IMG=1
