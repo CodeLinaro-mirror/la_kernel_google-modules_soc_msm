@@ -43,7 +43,6 @@ google-dts-base/sw5100-btwifi.dtb
 EXT_MODULES="
 private/msm-google-modules/audio
 private/msm-google-modules/dataipa/drivers/platform/msm
-private/msm-google-modules/data-kernel/core
 private/msm-google-modules/display
 private/msm-google-modules/graphics
 "
@@ -52,6 +51,7 @@ if false; then
 EXT_MODULES+="
 private/msm-google-modules/mmrm-driver
 private/msm-google-modules/video
+private/msm-google-modules/data-kernel/drivers/emac-dwc-eqos/
 "
 fi
 
