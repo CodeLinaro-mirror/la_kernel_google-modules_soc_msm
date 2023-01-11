@@ -42,18 +42,29 @@ google-dts-base/sw5100-btwifi.dtb
 
 EXT_MODULES="
 private/msm-google-modules/audio
+private/msm-google-modules/bt
 private/msm-google-modules/dataipa/drivers/platform/msm
+private/msm-google-modules/datarmnet/core
+private/msm-google-modules/datarmnet-ext/wlan
 private/msm-google-modules/display
 private/msm-google-modules/graphics
+private/msm-google-modules/mm/hw_fence
+private/msm-google-modules/mm/msm_ext_display
+private/msm-google-modules/mm/sync_fence
+private/msm-google-modules/mmrm
+private/msm-google-modules/securemsm
+private/msm-google-modules/video
+private/msm-google-modules/wlan/platform
+private/msm-google-modules/wlan/qcacld-3.0
 "
 
 if false; then
 EXT_MODULES+="
-private/msm-google-modules/mmrm-driver
-private/msm-google-modules/video
 private/msm-google-modules/data-kernel/drivers/emac-dwc-eqos/
 "
 fi
+
+WLAN_PROFILE=wear
 
 # Prevent GKI kernel build from overwriting our kernel-uapi-headers.tar.gz file
 GKI_SKIP_CP_KERNEL_HDR=1
