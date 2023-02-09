@@ -307,29 +307,18 @@
 };
 
 &thermal_zones {
-	pa-therm0-usr {
+	pa-therm0 {
 		thermal-sensors = <&pm5100_adc PM5100_ADC5_GEN3_AMUX5_THM_100K_PU>;
 	};
 
-	pa-therm0-step {
-		thermal-sensors = <&pm5100_adc PM5100_ADC5_GEN3_AMUX5_THM_100K_PU>;
-		status = "ok";
-	};
-
-	quiet-therm-usr {
+	quiet-therm {
 		status = "disable";
 	};
 
-	quiet-therm-step {
-		status = "disable";
-	};
-
-	audio-therm-usr {
+	audio-therm {
 		polling-delay-passive = <0>;
 		polling-delay = <0>;
-		thermal-governor = "user_space";
 		thermal-sensors = <&pm5100_adc PM5100_ADC5_GEN3_AMUX4_THM_100K_PU>;
-		wake-capable-sensor;
 		trips {
 			active-config0 {
 				temperature = <125000>;
@@ -338,7 +327,8 @@
 			};
 		};
 	};
-	sdm-skin-therm-usr {
+
+	sdm-skin-therm {
 		trips {
 			backup_shutdown {
 				temperature = <56000>;
