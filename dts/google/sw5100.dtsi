@@ -15,3 +15,25 @@
 &firmware {
 	/delete-node/ android;
 };
+
+&tx_macro {
+	/delete-property/ qcom,is-used-swr-gpio;
+	qcom,swr-gpio-is-used = <0>;
+};
+
+&swr1 {
+	interrupt-parent = <&intc>;
+	interrupts = <GIC_SPI 297 IRQ_TYPE_LEVEL_HIGH>;
+};
+
+&va_macro {
+	/delete-property/ qcom,is-used-swr-gpio;
+	qcom,swr-gpio-is-used = <1>;
+};
+
+&swr0 {
+	interrupt-parent = <&intc>;
+	interrupts =
+		<GIC_SPI 296 IRQ_TYPE_LEVEL_HIGH>,
+		<GIC_SPI 79 IRQ_TYPE_LEVEL_HIGH>;
+};
