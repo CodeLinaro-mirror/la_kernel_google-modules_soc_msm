@@ -6,7 +6,7 @@
 #include "../audio-devicetree/monaco-audio-overlay.dtsi"
 #include "../video-devicetree/monaco-vidc.dtsi"
 #include "../graphics-devicetree/gpu/monaco-gpu.dtsi"
-#include "../wlan-devicetree/monaco-cnss.dtsi"
+#include "../wlan-devicetree/monaco-standalone-cnss.dtsi"
 #include "../display-devicetree/display/monaco-sde-display.dtsi"
 #include "sw5100-i2s.dtsi"
 #include "sw5100-pinctrl.dtsi"
