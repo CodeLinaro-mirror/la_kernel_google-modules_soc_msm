@@ -1,0 +1,19 @@
+# Disable ABI monitoring, as this config is only used for debug builds.
+TRIM_NONLISTED_KMI=0
+KMI_SYMBOL_LIST_STRICT_MODE=0
+
+append_cmd POST_DEFCONFIG_CMDS update_kasan_config
+
+function update_kasan_config() {
+  ${KERNEL_DIR}/scripts/config --file ${OUT_DIR}/.config \
+    -e CONFIG_KASAN \
+    -d CONFIG_KASAN_HW_TAGS \
+    -e CONFIG_KASAN_SW_TAGS \
+    -d CONFIG_KASAN_OUTLINE \
+    -e CONFIG_KASAN_INLINE \
+    -e CONFIG_KASAN_PANIC_ON_WARN \
+    -e CONFIG_PANIC_ON_WARN_DEFAULT_ENABLE \
+    --set-val CONFIG_FRAME_WARN 0
+  (cd ${OUT_DIR} && \
+   make O=${OUT_DIR} "${TOOL_ARGS[@]}" ${MAKE_ARGS} olddefconfig)
+}
