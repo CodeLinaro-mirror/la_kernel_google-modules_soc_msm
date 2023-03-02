@@ -48,6 +48,7 @@
 		sensorhub,vddcore_control = <0xa740>;
 		sensorhub,vddcore_voltage = <1056000>;
 		sensorhub,clk32_control = <0x6246>;
+		sensorhub,bob_ext_ctrl1_control = <0xe531>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&sensorhub_nreset &sensorhub_boot0 &sensorhub_boot2
 			     &sensorhub_wakeup &sensorhub_irq1>;
