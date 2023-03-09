@@ -73,6 +73,10 @@ GKI_FILES=(
   modules.builtin.modinfo
   boot.img
   Image
+  boot-gz.img
+  Image.gz
+  boot-lz4.img
+  Image.lz4
 )
 
 BASE_TARGET="kernel_aarch64"
