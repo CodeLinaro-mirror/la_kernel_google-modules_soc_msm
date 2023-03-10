@@ -64,15 +64,15 @@ function usage() {
 
    Sample invocation for an unsigned boot.img:
 
-   MERGE_BUG=261218518 BOOT_IMAGE_BUILDID=9717922 \
-   AOSP_BRANCH=android13-5.15 \
-   KERNEL_MANIFEST=android13-msm-pixelwatch-5.15 \
+   MERGE_BUG=261218518 BOOT_IMAGE_BUILDID=9717922 \\
+   AOSP_BRANCH=android13-5.15 \\
+   KERNEL_MANIFEST=android13-msm-pixelwatch-5.15 \\
    USE_UNSIGNED_USER_IMG=1 $0
 
    Sample invocation for a signed boot.img:
 
-   MERGE_BUG=261218518 BOOT_IMAGE_BUILDID=9611439 \
-   AOSP_BRANCH=android13-5.15-2023-02 \
+   MERGE_BUG=261218518 BOOT_IMAGE_BUILDID=9611439 \\
+   AOSP_BRANCH=android13-5.15-2023-02 \\
    KERNEL_MANIFEST=android13-msm-pixelwatch-5.15 $0
 
    Note: Signed images are only available on release builds on release branches.
