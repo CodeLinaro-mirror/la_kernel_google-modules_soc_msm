@@ -120,10 +120,6 @@
 
 };
 
-&qupv3_se5_4uart {
-	qcom,auto-suspend-disable;
-};
-
 &pm5100_qbg {
 	status = "ok";
 	qcom,battery-data = <&monaco_batterydata>;
