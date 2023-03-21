@@ -11,6 +11,7 @@
 #include "sw5100-i2s.dtsi"
 #include "sw5100-pinctrl.dtsi"
 #include "sw5100-qupv3.dtsi"
+#include "sw5100-sdhc.dtsi"
 
 &firmware {
 	/delete-node/ android;
