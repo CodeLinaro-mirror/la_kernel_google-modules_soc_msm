@@ -192,10 +192,10 @@ function merge_aosp_to_device_kernel() {
 
   pushd ${CUR_DIR}/${DEVICE_KERNEL_DIR} > /dev/null
 
-  aosp_remote=$(git remote -v | grep -oe "^aosp.*common")
+  aosp_remote=$(git remote -v | grep -o -m 1 -e "^aosp.*common")
   if [[ -z "${aosp_remote}" ]]; then
-    aosp_remote=$(git -C ${CUR_DIR}/${GKI_KERNEL_DIR} remote -v | grep -oe "^aosp.*common")
-    git remote add "${aosp_remote}"
+    aosp_remote=$(git -C ${CUR_DIR}/${GKI_KERNEL_DIR} remote -v | grep -o -m 1 -e "^aosp.*common")
+    git remote add ${aosp_remote}
   fi
 
   git fetch --quiet aosp "${AOSP_BRANCH}"
@@ -242,7 +242,7 @@ function update_gki_prebuilts() {
   echo -e "\n${Yellow}Pushing updates to GKI prebuilts dir${Color_Off}"
   git push partner HEAD:refs/for/${BRANCH_DEVICE_KERNEL} -o topic=${TOPIC}
 
-  popd > dev/null
+  popd > /dev/null
 }
 
 sanitize_args
