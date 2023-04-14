@@ -29,6 +29,19 @@ CUR_DIR=$(pwd)
 GKI_PREBUILTS_DIR="${CUR_DIR}/prebuilts/boot-artifacts/kernel/"
 ALLOW_PREBUILTS_MISMATCH=0
 USE_UNSIGNED_USER_IMG=0
+
+# Must be one of: boot.img, boot-lz4.img or boot-gz.img
+# Must be kept in sync with KERNEL_BINARY in build.config.sw5100
+#
+# Mapping:
+#
+# KERNEL_BINARY | KERNEL_BOOT_IMG
+# -------------------------------
+# Image         | boot.img
+# Image.gz      | boot-gz.img
+# Image.lz4     | boot-lz4.img
+KERNEL_BOOT_IMG="boot.img"
+
 while getopts "b:p:hmu" option; do
   case $option in
     b)  # build number
@@ -137,6 +150,11 @@ mv -v ${GKI_FILES[@]} ${GKI_PREBUILTS_DIR}
 exit_and_clean_if_error $? "Unable to copy all files"
 
 cd ${GKI_PREBUILTS_DIR}
+
+# Update boot.img to use the boot.img with the intended compression format
+# for the kernel
+cp -v ${KERNEL_BOOT_IMG} boot.img
+
 echo "Update the GKI binaries to ab/${GKI_BUILD}
 
 Update the GKI binaries based on the given build. The prebuilts now have

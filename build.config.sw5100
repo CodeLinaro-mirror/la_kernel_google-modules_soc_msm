@@ -19,6 +19,7 @@ ${GKI_FRAGMENT_DEFCONFIG}"
 POST_DEFCONFIG_CMDS="rm ${ROOT_DIR}/${KERNEL_DIR}/arch/arm64/configs/${DEFCONFIG}"
 
 MAKE_GOALS=""
+# Keep in sync with KERNEL_BOOT_IMG in download_gki.sh
 KERNEL_BINARY=Image
 
 if [[ "${BUILD_KERNEL}" == "1" ]]; then
