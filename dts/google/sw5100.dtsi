@@ -38,3 +38,15 @@
 		<GIC_SPI 296 IRQ_TYPE_LEVEL_HIGH>,
 		<GIC_SPI 79 IRQ_TYPE_LEVEL_HIGH>;
 };
+
+&soc {
+	/delete-node/ qcom,battery-data;
+
+	sw5100_batterydata: google,battery-data {
+		qcom,batt-id-range-pct = <15>;
+	};
+};
+
+&pm5100_charger {
+	qcom,battery-data = <&sw5100_batterydata>;
+};

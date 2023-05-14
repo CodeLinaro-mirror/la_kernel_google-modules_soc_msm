@@ -122,7 +122,7 @@
 
 &pm5100_qbg {
 	status = "ok";
-	qcom,battery-data = <&monaco_batterydata>;
+	qcom,battery-data = <&sw5100_batterydata>;
 	nvmem-cell-names = "qbg_debug_mask_low", "qbg_debug_mask_high", "skip_esr_state";
 	nvmem-cells = <&qbg_debug_mask_low>, <&qbg_debug_mask_high>, <&skip_esr_state>;
 	#io-channel-cells = <1>;
