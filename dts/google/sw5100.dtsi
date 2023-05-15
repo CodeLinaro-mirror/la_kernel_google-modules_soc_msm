@@ -42,7 +42,7 @@
 &soc {
 	/delete-node/ qcom,battery-data;
 
-	sw5100_batterydata: google,battery-data {
+	sw5100_batterydata: qcom,battery-data {
 		qcom,batt-id-range-pct = <15>;
 	};
 };
