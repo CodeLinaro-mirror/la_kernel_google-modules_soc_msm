@@ -50,3 +50,10 @@
 &pm5100_charger {
 	qcom,battery-data = <&sw5100_batterydata>;
 };
+
+&monaco_snd {
+	/delete-property/ qcom,cdc-dmic01-gpios;
+	/delete-property/ qcom,cdc-dmic23-gpios;
+
+	qcom,mi2s-audio-intf = <0>;
+};

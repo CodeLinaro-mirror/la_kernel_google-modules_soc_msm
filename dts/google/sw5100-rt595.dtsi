@@ -360,12 +360,10 @@
 
 &monaco_snd {
 	qcom,model = "monaco-idp-google-snd-card";
-	qcom,mi2s-audio-intf = <0>;
 	qcom,va-bolero-codec = <0>;
 
 	qcom,tdm-audio-intf = <1>;
 	qcom,quat-mi2s-gpios = <&cc_quat_mi2s_gpios>;
-	qcom,pri-mi2s-gpios = <&cc_pri_mi2s_gpios>;
 };
 
 / {
