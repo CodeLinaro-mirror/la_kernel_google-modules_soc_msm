@@ -274,6 +274,8 @@
 			google,chg-term-voltage = <4440>;
 			google,chg-term-voltage-debounce = <5>;
 
+			google,soc_shutdown_offset = <5>;
+
 			pm5100_bms,chgr@2600 {
 				reg = <0x1000>;
 				interrupts =
