@@ -45,6 +45,13 @@
 	sw5100_batterydata: qcom,battery-data {
 		qcom,batt-id-range-pct = <15>;
 	};
+
+	subsystem-sleep-stats@4690000 {
+		compatible = "qcom,subsystem-sleep-stats-v2";
+		reg = <0x4690000 0x400>;
+		ddr-freq-update;
+	};
+
 };
 
 &pm5100_charger {
