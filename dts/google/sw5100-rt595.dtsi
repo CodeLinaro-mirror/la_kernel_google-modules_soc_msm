@@ -53,7 +53,7 @@
 
 		#thermal-sensor-cells = <0>;
 		/* soc smoothing */
-		google,rl_delta-max-soc = <1>;
+		google,rl_delta-max-soc = <2>;
 		google,rl_delta-max-time = <15>;
 		google,rl_ft-low-limit = <7>;
 		google,rl_ft-delta-limit = <15>;
