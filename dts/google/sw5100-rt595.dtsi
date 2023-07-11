@@ -73,6 +73,9 @@
 		/* TRICKLE-DEFEND threshold */
 		google,bd-trickle-recharge-soc = <80>;
 
+		/* decide boot to OS or off-mode charging, needs HW support */
+		google,shutdown-flag-disable;
+
 		google,chg-battery-capacity = <306>;
 
 		/* charge table */
