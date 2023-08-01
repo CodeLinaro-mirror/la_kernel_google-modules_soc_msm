@@ -63,8 +63,6 @@ private/msm-google-modules/mm/sync_fence
 private/msm-google-modules/mmrm
 private/msm-google-modules/securemsm
 private/msm-google-modules/video
-private/msm-google-modules/wlan/platform
-private/msm-google-modules/wlan/qcacld-3.0
 "
 
 if false; then
