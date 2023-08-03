@@ -1,5 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0
 
+&soc {
+	bootloader_log: google,bldr_log {
+		compatible = "google,bldr_log";
+		reg = <0x62300000 0x80000>, <0x62380000 0x80000>;
+		reg-names = "bl_log", "bl_old_log";
+		memory-region = <&bldr_log_reserved>;
+	};
+};
+
 &{/reserved-memory} {
 	ramoops@61F00000 {
 		no-map;
@@ -8,5 +17,10 @@
 		record-size = <0x40000>;
 		console-size = <0x200000>;
 		pmsg-size = <0x100000>;
+	};
+
+	bldr_log_reserved: bldr_log_reserved@62300000 {
+		reg = <0 0x62300000 0x0 0x00100000>;
+		no-map;
 	};
 };
