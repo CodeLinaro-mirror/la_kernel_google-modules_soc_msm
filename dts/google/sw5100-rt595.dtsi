@@ -78,12 +78,12 @@
 		/* charge table */
 		google,chg-temp-limits = <0 100 415 450>;
 		google,chg-cv-limits = <4450000>;
+		/* units are C rate in percent */
 		google,chg-cc-limits = <
-			40
-			130
-			40
+			41
+			131
+			41
 		>;
-
 	};
 
 	google_charger: google,charger {
