@@ -56,6 +56,10 @@
 
 &pm5100_charger {
 	qcom,battery-data = <&sw5100_batterydata>;
+	/delete-property/ qcom,fcc-stepping-enable;
+	/delete-property/ qcom,fcc-step-delay-ms;
+	/delete-property/ qcom,fcc-step-size-ua;
+	/delete-property/ qcom,fcc-step-start-ua;
 };
 
 &monaco_snd {
