@@ -73,9 +73,6 @@
 		/* TRICKLE-DEFEND threshold */
 		google,bd-trickle-recharge-soc = <80>;
 
-		google,temp-record-thr = <300 350 400>;
-		google,soc-record-thr = <90 90 95>;
-
 		google,chg-battery-capacity = <306>;
 
 		/* charge table */
@@ -390,7 +387,7 @@
 	fragment@rt595 {
 		target-path = "/chosen/";
 		__overlay__ {
-			bootargs = "console=ttyMSM0,115200n8 earlycon=qcom_geni,0x4a98000 qcom_geni_serial.con_enabled=1 loglevel=6 kpti=off log_buf_len=256K kernel.panic_on_rcu_stall=1 msm_rtb.filter=0x237 rcupdate.rcu_expedited=1 rcu_nocbs=0-3 ftrace_dump_on_oops firmware_class.path=/vendor/firmware fw_devlink.strict=1 allow_mismatched_32bit_el0 printk.console_no_auto_verbose=1 irqaffinity=0-2 cpufreq.default_governor=performance";
+			bootargs = "console=ttyMSM0,115200n8 earlycon=qcom_geni,0x4a98000 qcom_geni_serial.con_enabled=1 loglevel=6 kpti=off log_buf_len=256K kernel.panic_on_rcu_stall=1 msm_rtb.filter=0x237 rcupdate.rcu_expedited=1 rcu_nocbs=0-3 ftrace_dump_on_oops firmware_class.path=/vendor/firmware fw_devlink.strict=1 irqaffinity=0-2 cpufreq.default_governor=performance";
 		};
 	};
 };

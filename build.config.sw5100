@@ -39,6 +39,7 @@ TRIM_UNUSED_MODULES=1
 DTC_FLAGS="-@"
 DTC_INCLUDE=${ROOT_DIR}/private/msm-google-modules/audio/include
 MODULES_LIST=${DEVICE_MODULES_DIR}/vendor_kernel_boot_modules.sw5100
+MODULES_CHARGER_LIST=${DEVICE_MODULES_DIR}/vendor_kernel_boot_charger_modules.sw5100
 VENDOR_DLKM_MODULES_LIST=${DEVICE_MODULES_DIR}/vendor_dlkm_modules.sw5100
 VENDOR_DLKM_MODULES_BLOCKLIST=${DEVICE_MODULES_DIR}/vendor_dlkm.blocklist.sw5100
 VENDOR_DLKM_PROPS=${DEVICE_MODULES_DIR}/vendor_dlkm.props.sw5100

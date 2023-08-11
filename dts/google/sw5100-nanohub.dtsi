@@ -50,9 +50,10 @@
 		sensorhub,clk32_control = <0x6246>;
 		sensorhub,bob_ext_ctrl1_control = <0xe531>;
 		sensorhub,s5a_pgood_state_control = <0x9644>;
+		sensorhub,pmic_irq_enable = <0>;
 		pinctrl-names = "default";
-		pinctrl-0 = <&sensorhub_nreset &sensorhub_boot0 &sensorhub_boot2
-			     &sensorhub_wakeup &sensorhub_irq1>;
+		pinctrl-0 = <&sensorhub_nreset &sensorhub_pmic_irq &sensorhub_boot0
+		             &sensorhub_boot2 &sensorhub_wakeup &sensorhub_irq1>;
 		status = "ok";
 	};
 };
@@ -65,6 +66,17 @@
 				function = "normal";
 				qcom,drive-strength = <PMIC_GPIO_STRENGTH_HIGH>;
 				bias-disable;
+				output-high;
+			};
+		};
+
+		sensorhub_pmic_irq: sensorhub-pmic-irq {
+			pinconf {
+				pins = "gpio5";
+				function = "normal";
+				qcom,drive-strength = <PMIC_GPIO_STRENGTH_LOW>;
+				bias-disable;
+				drive-open-drain;
 				output-high;
 			};
 		};
