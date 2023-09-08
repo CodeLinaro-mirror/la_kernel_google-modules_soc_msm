@@ -13,6 +13,10 @@
 #include "sw5100-qupv3.dtsi"
 #include "sw5100-sdhc.dtsi"
 
+&aliases {
+	hsuart1 = &qupv3_se7_2uart_a;
+};
+
 &firmware {
 	/delete-node/ android;
 };
