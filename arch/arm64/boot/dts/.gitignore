@@ -2,5 +2,6 @@ audio-devicetree
 bt-devicetree
 display-devicetree
 graphics-devicetree
+vendor
 video-devicetree
 wlan-devicetree

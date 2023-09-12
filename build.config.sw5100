@@ -11,8 +11,8 @@ KCONFIG_EXT_MODULES_PREFIX=$(rel_path2 ${ROOT_DIR} ${KERNEL_DIR})/
 
 DEFCONFIG=sw5100_gki_defconfig
 MERGE_CONFIG_EXTRA_ARGS=(
-  ${ROOT_DIR}/${KERNEL_DIR}/../google-modules/soc/msm/monaco_gki.fragment
-  ${ROOT_DIR}/${KERNEL_DIR}/../google-modules/soc/msm/sw5100.fragment
+  ${ROOT_DIR}/${KERNEL_DIR}/../google-modules/soc/msm/arch/arm64/configs/monaco_gki.fragment
+  ${ROOT_DIR}/${KERNEL_DIR}/../google-modules/soc/msm/arch/arm64/configs/sw5100.fragment
 )
 PRE_DEFCONFIG_CMDS="KCONFIG_CONFIG=${ROOT_DIR}/${KERNEL_DIR}/arch/arm64/configs/${DEFCONFIG} \
 ${ROOT_DIR}/${KERNEL_DIR}/scripts/kconfig/merge_config.sh -m -r \
@@ -37,7 +37,7 @@ BOOT_IMAGE_HEADER_VERSION=4
 TRIM_UNUSED_MODULES=1
 # Required for devicetree overlay support.
 DTC_FLAGS="-@"
-DTC_INCLUDE=${ROOT_DIR}/private/msm-google-modules/audio/include
+DTC_INCLUDE=${ROOT_DIR}/${DEVICE_MODULES_DIR}/include/dtc
 MODULES_LIST=${DEVICE_MODULES_DIR}/vendor_kernel_boot_modules.sw5100
 MODULES_CHARGER_LIST=${DEVICE_MODULES_DIR}/vendor_kernel_boot_charger_modules.sw5100
 VENDOR_DLKM_MODULES_LIST=${DEVICE_MODULES_DIR}/vendor_dlkm_modules.sw5100
