@@ -68,3 +68,9 @@
 
 	qcom,mi2s-audio-intf = <0>;
 };
+
+// TODO: b/300099373 - Delete once qcom patch lands setting this in monaco
+&smmu_sde_unsec {
+	clocks = <&dispcc DISP_CC_MDSS_MDP_CLK>;
+	clock-names = "mdp_core_clk";
+};
