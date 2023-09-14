@@ -46,6 +46,7 @@
 		sensorhub,spmi = <&sensorhub_spmi>;
 		sensorhub,afe_control = <0xd846>;
 		sensorhub,vddcore_control = <0xa740>;
+		sensorhub,vddcore_enable = <0xa746>;
 		sensorhub,vddcore_voltage = <1056000>;
 		sensorhub,clk32_control = <0x6246>;
 		sensorhub,bob_ext_ctrl1_control = <0xe531>;
