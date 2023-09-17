@@ -115,6 +115,10 @@
 		google,bd-temp-dry-run;
 	};
 
+	extcon_usb_shim: extcon_usb_shim {
+		compatible = "google,extcon-usb-shim";
+		extcon = <&pm5100_charger>;
+	};
 };
 
 &pm5100_qbg {
@@ -381,6 +385,10 @@
 
 	qcom,tdm-audio-intf = <1>;
 	qcom,quat-mi2s-gpios = <&cc_quat_mi2s_gpios>;
+};
+
+&usb0 {
+	extcon = <&extcon_usb_shim>, <&eud>;
 };
 
 / {
