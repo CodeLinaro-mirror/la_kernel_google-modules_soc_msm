@@ -65,6 +65,7 @@ private/msm-google-modules/securemsm
 private/msm-google-modules/video
 private/msm-google-modules/wlan/platform
 private/msm-google-modules/wlan/qcacld-3.0
+private/google-modules/soc/msm/usb_shim
 "
 
 if false; then
