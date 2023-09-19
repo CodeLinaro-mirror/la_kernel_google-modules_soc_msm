@@ -63,6 +63,7 @@ private/msm-google-modules/mm/sync_fence
 private/msm-google-modules/mmrm
 private/msm-google-modules/securemsm
 private/msm-google-modules/video
+private/google-modules/soc/msm/usb_shim
 "
 
 if false; then
