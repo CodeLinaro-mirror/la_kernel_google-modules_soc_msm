@@ -4,9 +4,34 @@
 #include <linux/extcon.h>
 #include <linux/extcon-provider.h>
 #include <linux/module.h>
+#include <linux/moduleparam.h>
 #include <linux/mutex.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
+#include <linux/types.h>
+
+#define USB_ALLOWED_INIT_TRUE 1U
+#define USB_ALLOWED_INIT_FALSE 0U
+#define USB_ALLOWED_INIT_LATCHED_ON 0xFF
+
+static u8 usb_allowed_init = USB_ALLOWED_INIT_LATCHED_ON;
+module_param(usb_allowed_init, byte, 0);
+MODULE_PARM_DESC(usb_allowed_init,
+		"Initial setting for whether extcon events are forwarded to " \
+		"the destination. This can then be changed at runtime.\n" \
+		"0/1 correspond to 'USB forbidden'/'USB allowed'.\n" \
+		"Note: Effect of this parameter is guarded by the dt " \
+		"property 'usb-gate-supported'.\n" \
+		"This parameter is also overridden by the "\
+		"'usb_force_allow' parameter when it is true\n" \
+		"Not specifying this parameter OR setting to a value that " \
+		"is not 0/1 will force allow AND prevent runtime " \
+		"changes.");
+
+static bool usb_force_allow;
+module_param(usb_force_allow, bool, 0);
+MODULE_PARM_DESC(usb_force_allow,
+		"Always allow USB AND prevent runtime changes.");
 
 static const unsigned int supported_cables[] = {
 	EXTCON_USB,
@@ -22,6 +47,8 @@ struct extcon_usb_shim {
 	 * i.e. the "real" extcon device.
 	 */
 	struct notifier_block supplier_notifier;
+	bool usb_gating_supported;
+
 	bool supplier_connected;
 
 	/* Whether the USB phy is allowed to be enabled */
@@ -77,6 +104,14 @@ static ssize_t allowed_store(struct device *dev,
 	ret = kstrtobool(buf, &allowed);
 	if (ret < 0) {
 		return ret;
+	}
+
+	if (!shim->usb_gating_supported) {
+		/* Return success even if we do not support gating to prevent
+		 * adding conditions to common userspace code that attempts
+		 * to write to this path.
+		 */
+		return count;
 	}
 
 	update(shim, &shim->usb_allowed, allowed);
@@ -180,6 +215,29 @@ static void teardown_sysfs(struct extcon_usb_shim *shim)
 	device_remove_file(shim->dev, &dev_attr_allowed);
 }
 
+static void setup_gating_allowed(struct extcon_usb_shim *shim)
+{
+	struct device *dev = shim->dev;
+	struct device_node *node = dev->of_node;
+	bool usb_allowed_param_set;
+	bool dt_gate_support;
+
+	usb_allowed_param_set = (usb_allowed_init == USB_ALLOWED_INIT_TRUE)
+				|| (usb_allowed_init == USB_ALLOWED_INIT_FALSE);
+	dt_gate_support = of_property_read_bool(node, "usb-gate-supported");
+
+	shim->usb_gating_supported =
+		dt_gate_support && !usb_force_allow && usb_allowed_param_set;
+
+	shim->usb_allowed = !shim->usb_gating_supported
+				|| (usb_allowed_init == USB_ALLOWED_INIT_TRUE);
+
+	dev_info(dev, "USB allow:%u changeable:%u " \
+			"(dt-support:%u init-param:0x%02X force-param:%u)\n",
+		shim->usb_allowed, shim->usb_gating_supported,
+		dt_gate_support, usb_allowed_init, usb_force_allow);
+}
+
 static int extcon_usb_shim_probe(struct platform_device *pdev)
 {
 	struct extcon_usb_shim *shim;
@@ -218,7 +276,7 @@ static int extcon_usb_shim_probe(struct platform_device *pdev)
 		return ret;
 	}
 
-	shim->usb_allowed = true;
+	setup_gating_allowed(shim);
 	update(shim, NULL, false);
 
 	return 0;
