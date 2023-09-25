@@ -10,28 +10,28 @@
 #include <linux/platform_device.h>
 #include <linux/types.h>
 
-#define USB_ALLOWED_INIT_TRUE 1U
-#define USB_ALLOWED_INIT_FALSE 0U
-#define USB_ALLOWED_INIT_LATCHED_ON 0xFF
+#define USB_FORCE_DISABLED_BOOT_TRUE 1U
+#define USB_FORCE_DISABLED_BOOT_FALSE 0U
+#define USB_FORCE_DISABLED_BOOT_NEVER 0xFF
 
-static u8 usb_allowed_init = USB_ALLOWED_INIT_LATCHED_ON;
-module_param(usb_allowed_init, byte, 0);
-MODULE_PARM_DESC(usb_allowed_init,
-		"Initial setting for whether extcon events are forwarded to " \
+static u8 usb_force_disable_boot = USB_FORCE_DISABLED_BOOT_NEVER;
+module_param(usb_force_disable_boot, byte, 0);
+MODULE_PARM_DESC(usb_force_disable_boot,
+		"Boot setting for whether extcon events are forwarded to " \
 		"the destination. This can then be changed at runtime.\n" \
-		"0/1 correspond to 'USB forbidden'/'USB allowed'.\n" \
+		"0/1 correspond to extcon forwarding / extcon blocking .\n" \
 		"Note: Effect of this parameter is guarded by the dt " \
 		"property 'usb-gate-supported'.\n" \
 		"This parameter is also overridden by the "\
-		"'usb_force_allow' parameter when it is true\n" \
+		"'usb_disable_never' parameter when it is true\n" \
 		"Not specifying this parameter OR setting to a value that " \
-		"is not 0/1 will force allow AND prevent runtime " \
-		"changes.");
+		"is not 0/1 will mean events are always forwarded AND " \
+		"runtime changes are prevented.");
 
-static bool usb_force_allow;
-module_param(usb_force_allow, bool, 0);
-MODULE_PARM_DESC(usb_force_allow,
-		"Always allow USB AND prevent runtime changes.");
+static bool usb_disable_never;
+module_param(usb_disable_never, bool, 0);
+MODULE_PARM_DESC(usb_disable_never,
+		"Never force disable USB AND prevent runtime changes.");
 
 static const unsigned int supported_cables[] = {
 	EXTCON_USB,
@@ -47,13 +47,14 @@ struct extcon_usb_shim {
 	 * i.e. the "real" extcon device.
 	 */
 	struct notifier_block supplier_notifier;
-	bool usb_gating_supported;
+	bool usb_gate_support;
 
 	bool supplier_connected;
 
-	/* Whether the USB phy is allowed to be enabled */
-	bool usb_allowed;
-	bool force_on;
+	/* Whether the USB PHY will be force disabled */
+	bool usb_force_disable;
+
+	bool force_report_connected;
 };
 
 static void update(struct extcon_usb_shim *shim, bool *state, bool newval)
@@ -65,8 +66,8 @@ static void update(struct extcon_usb_shim *shim, bool *state, bool newval)
 	if (state)
 		*state = newval;
 
-	usb_on = shim->supplier_connected && shim->usb_allowed;
-	usb_on = usb_on || shim->force_on;
+	usb_on = shim->supplier_connected && !shim->usb_force_disable;
+	usb_on |= !!shim->force_report_connected;
 
 	if (usb_on) {
 		prop.intval = false;
@@ -91,22 +92,22 @@ static int supplier_change(struct notifier_block *notifier,
 	return NOTIFY_DONE;
 }
 
-static ssize_t allowed_store(struct device *dev,
-			struct device_attribute *attr,
-			const char *buf, size_t count)
+static ssize_t force_disable_store(struct device *dev,
+				struct device_attribute *attr,
+				const char *buf, size_t count)
 {
 	struct platform_device *pdev = container_of(dev,
 						struct platform_device, dev);
 	struct extcon_usb_shim *shim = platform_get_drvdata(pdev);
-	bool allowed;
+	bool force_disable;
 	int ret;
 
-	ret = kstrtobool(buf, &allowed);
+	ret = kstrtobool(buf, &force_disable);
 	if (ret < 0) {
 		return ret;
 	}
 
-	if (!shim->usb_gating_supported) {
+	if (!shim->usb_gate_support) {
 		/* Return success even if we do not support gating to prevent
 		 * adding conditions to common userspace code that attempts
 		 * to write to this path.
@@ -114,22 +115,22 @@ static ssize_t allowed_store(struct device *dev,
 		return count;
 	}
 
-	update(shim, &shim->usb_allowed, allowed);
+	update(shim, &shim->usb_force_disable, force_disable);
 
 	return count;
 }
 
-static ssize_t allowed_show(struct device *dev,
-			struct device_attribute *attr, char *buf)
+static ssize_t force_disable_show(struct device *dev,
+				struct device_attribute *attr, char *buf)
 {
 	struct platform_device *pdev = container_of(dev,
 						struct platform_device, dev);
 	struct extcon_usb_shim *shim = platform_get_drvdata(pdev);
 
-	return scnprintf(buf, PAGE_SIZE, "%u\n", shim->usb_allowed);
+	return scnprintf(buf, PAGE_SIZE, "%u\n", shim->usb_force_disable);
 }
 
-static const DEVICE_ATTR_RW(allowed);
+static const DEVICE_ATTR_RW(force_disable);
 
 static int supplier_notification_setup(struct extcon_usb_shim *shim)
 {
@@ -198,10 +199,10 @@ static int setup_sysfs(struct extcon_usb_shim *shim)
 	struct device *dev = shim->dev;
 	int ret;
 
-	ret = device_create_file(shim->dev, &dev_attr_allowed);
+	ret = device_create_file(shim->dev, &dev_attr_force_disable);
 	if (ret < 0) {
 		dev_err(dev, "Failed to create %s: %d\n",
-			dev_attr_allowed.attr.name, ret);
+			dev_attr_force_disable.attr.name, ret);
 
 		/* Nonfatal, but no gating will happen */
 		ret = 0;
@@ -212,30 +213,39 @@ static int setup_sysfs(struct extcon_usb_shim *shim)
 
 static void teardown_sysfs(struct extcon_usb_shim *shim)
 {
-	device_remove_file(shim->dev, &dev_attr_allowed);
+	device_remove_file(shim->dev, &dev_attr_force_disable);
 }
 
-static void setup_gating_allowed(struct extcon_usb_shim *shim)
+static void setup_gating_enabled(struct extcon_usb_shim *shim)
 {
 	struct device *dev = shim->dev;
 	struct device_node *node = dev->of_node;
-	bool usb_allowed_param_set;
+	bool force_disable_set;
+	bool force_disable_boot_true;
+	bool force_disable_boot_false;
 	bool dt_gate_support;
 
-	usb_allowed_param_set = (usb_allowed_init == USB_ALLOWED_INIT_TRUE)
-				|| (usb_allowed_init == USB_ALLOWED_INIT_FALSE);
+	force_disable_boot_true =
+		usb_force_disable_boot == USB_FORCE_DISABLED_BOOT_TRUE;
+
+	force_disable_boot_false =
+		usb_force_disable_boot == USB_FORCE_DISABLED_BOOT_FALSE;
+
+	force_disable_set =
+		force_disable_boot_true || force_disable_boot_false;
+
 	dt_gate_support = of_property_read_bool(node, "usb-gate-supported");
 
-	shim->usb_gating_supported =
-		dt_gate_support && !usb_force_allow && usb_allowed_param_set;
+	shim->usb_gate_support =
+		dt_gate_support && !usb_disable_never && force_disable_set;
 
-	shim->usb_allowed = !shim->usb_gating_supported
-				|| (usb_allowed_init == USB_ALLOWED_INIT_TRUE);
+	shim->usb_force_disable =
+		shim->usb_gate_support && force_disable_boot_true;
 
-	dev_info(dev, "USB allow:%u changeable:%u " \
-			"(dt-support:%u init-param:0x%02X force-param:%u)\n",
-		shim->usb_allowed, shim->usb_gating_supported,
-		dt_gate_support, usb_allowed_init, usb_force_allow);
+	dev_info(dev, "USB force-disable:%u changeable:%u (dt-support:%u " \
+			"disable-boot:0x%02X disable-never:%u)\n",
+		shim->usb_force_disable, shim->usb_gate_support,
+		dt_gate_support, usb_force_disable_boot, usb_disable_never);
 }
 
 static int extcon_usb_shim_probe(struct platform_device *pdev)
@@ -262,12 +272,12 @@ static int extcon_usb_shim_probe(struct platform_device *pdev)
 	ret = supplier_notification_setup(shim);
 	if (ret < 0) {
 		/* Spoof the connection.
-		 * USB phy will turn on and facilitate debug.
+		 * USB PHY will turn on and facilitate debug.
 		 */
 		dev_err(shim->dev,
 			"Supplier notification setup failed: %d\n", ret);
-		dev_err(shim->dev, "Extcon will be forced on\n");
-		shim->force_on = true;
+		dev_err(shim->dev, "Extcon will report as connected\n");
+		shim->force_report_connected = true;
 	}
 
 	ret = setup_sysfs(shim);
@@ -276,7 +286,7 @@ static int extcon_usb_shim_probe(struct platform_device *pdev)
 		return ret;
 	}
 
-	setup_gating_allowed(shim);
+	setup_gating_enabled(shim);
 	update(shim, NULL, false);
 
 	return 0;
