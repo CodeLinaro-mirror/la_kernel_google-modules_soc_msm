@@ -10,28 +10,14 @@
 #include <linux/platform_device.h>
 #include <linux/types.h>
 
-#define USB_FORCE_DISABLED_BOOT_TRUE 1U
-#define USB_FORCE_DISABLED_BOOT_FALSE 0U
-#define USB_FORCE_DISABLED_BOOT_NEVER 0xFF
-
-static u8 usb_force_disable_boot = USB_FORCE_DISABLED_BOOT_NEVER;
-module_param(usb_force_disable_boot, byte, 0);
+static bool usb_force_disable_boot = false;
+module_param(usb_force_disable_boot, bool, 0);
 MODULE_PARM_DESC(usb_force_disable_boot,
 		"Boot setting for whether extcon events are forwarded to " \
 		"the destination. This can then be changed at runtime.\n" \
 		"0/1 correspond to extcon forwarding / extcon blocking .\n" \
 		"Note: Effect of this parameter is guarded by the dt " \
-		"property 'usb-gate-supported'.\n" \
-		"This parameter is also overridden by the "\
-		"'usb_disable_never' parameter when it is true\n" \
-		"Not specifying this parameter OR setting to a value that " \
-		"is not 0/1 will mean events are always forwarded AND " \
-		"runtime changes are prevented.");
-
-static bool usb_disable_never;
-module_param(usb_disable_never, bool, 0);
-MODULE_PARM_DESC(usb_disable_never,
-		"Never force disable USB AND prevent runtime changes.");
+		"property 'usb-gate-supported'.\n");
 
 static const unsigned int supported_cables[] = {
 	EXTCON_USB,
@@ -220,32 +206,17 @@ static void setup_gating_enabled(struct extcon_usb_shim *shim)
 {
 	struct device *dev = shim->dev;
 	struct device_node *node = dev->of_node;
-	bool force_disable_set;
-	bool force_disable_boot_true;
-	bool force_disable_boot_false;
-	bool dt_gate_support;
-
-	force_disable_boot_true =
-		usb_force_disable_boot == USB_FORCE_DISABLED_BOOT_TRUE;
-
-	force_disable_boot_false =
-		usb_force_disable_boot == USB_FORCE_DISABLED_BOOT_FALSE;
-
-	force_disable_set =
-		force_disable_boot_true || force_disable_boot_false;
-
-	dt_gate_support = of_property_read_bool(node, "usb-gate-supported");
 
 	shim->usb_gate_support =
-		dt_gate_support && !usb_disable_never && force_disable_set;
+		of_property_read_bool(node, "usb-gate-supported");
 
 	shim->usb_force_disable =
-		shim->usb_gate_support && force_disable_boot_true;
+		shim->usb_gate_support && usb_force_disable_boot;
 
 	dev_info(dev, "USB force-disable:%u changeable:%u (dt-support:%u " \
-			"disable-boot:0x%02X disable-never:%u)\n",
+			"disable-param:0x%u)\n",
 		shim->usb_force_disable, shim->usb_gate_support,
-		dt_gate_support, usb_force_disable_boot, usb_disable_never);
+		shim->usb_gate_support, usb_force_disable_boot);
 }
 
 static int extcon_usb_shim_probe(struct platform_device *pdev)
