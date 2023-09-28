@@ -15,6 +15,7 @@
 
 &aliases {
 	hsuart1 = &qupv3_se7_2uart_a;
+	hsuart1 = &qupv3_se7_2uart_b;
 };
 
 &firmware {
