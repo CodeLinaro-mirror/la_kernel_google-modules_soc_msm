@@ -79,3 +79,10 @@
 	clocks = <&dispcc DISP_CC_MDSS_MDP_CLK>;
 	clock-names = "mdp_core_clk";
 };
+
+&spmi_bus {
+    qcom,pm5100@0 {
+        pon_hlos: pon_hlos@1300 {
+        };
+    };
+};
