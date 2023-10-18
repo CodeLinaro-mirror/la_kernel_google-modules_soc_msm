@@ -72,7 +72,7 @@
 };
 
 &ipa_hw {
-	memory-region = <&pil_ipa_fw_mem>;
+	memory-regions = <&pil_ipa_fw_mem>;
 };
 
 &msm_gpu {
