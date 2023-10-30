@@ -95,6 +95,7 @@
 	google_charger: google,charger {
 		compatible = "google,charger";
 		#cooling-cells = <2>;
+		google,has-std-votables;
 		google,chg-power-supply = "sw5100_bms";
 		google,bat-power-supply = "battery";
 		google,usb-power-supply = "usb";
