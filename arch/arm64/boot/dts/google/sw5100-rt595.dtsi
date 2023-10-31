@@ -385,6 +385,10 @@
 	};
 };
 
+&besbev_codec {
+	qcom,visense-support = <0>;
+};
+
 &monaco_snd {
 	qcom,model = "monaco-idp-google-snd-card";
 	qcom,va-bolero-codec = <0>;
