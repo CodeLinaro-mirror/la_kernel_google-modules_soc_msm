@@ -55,7 +55,6 @@
 		rt5xx-vddio-supply = <&L19A>;
 		sensorhub,rt5xx-vddio-voltage = <1800000 1800000>;
 		sensorhub,rt5xx-vddio-current = <10000>;
-		sensorhub,use_reg_en = <0>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&sensorhub_nreset &sensorhub_pmic_irq &sensorhub_boot0
 		             &sensorhub_boot2 &sensorhub_wakeup &sensorhub_irq1>;
