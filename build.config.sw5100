@@ -51,7 +51,6 @@ google-dts-base/sw5100-btwifi.dtb
 
 EXT_MODULES="
 private/msm-google-modules/audio
-private/msm-google-modules/bt
 private/msm-google-modules/dataipa/drivers/platform/msm
 private/msm-google-modules/datarmnet/core
 private/msm-google-modules/datarmnet-ext/wlan
