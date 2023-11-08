@@ -54,7 +54,6 @@ private/msm-google-modules/audio
 private/msm-google-modules/dataipa/drivers/platform/msm
 private/msm-google-modules/datarmnet/core
 private/msm-google-modules/datarmnet-ext/wlan
-private/msm-google-modules/display
 private/msm-google-modules/graphics
 private/msm-google-modules/mm/hw_fence
 private/msm-google-modules/mm/msm_ext_display
