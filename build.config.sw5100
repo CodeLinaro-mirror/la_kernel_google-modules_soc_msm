@@ -23,15 +23,29 @@ POST_DEFCONFIG_CMDS="rm ${ROOT_DIR}/${KERNEL_DIR}/arch/arm64/configs/${DEFCONFIG
 
 # Concatenate the following files into a single file:
 # 1. vendor_kernel_boot_modules.monaco (platform common modules)
+# 2. vendor_kernel_boot_modules.sw5100 (additional platform common modules)
 # 2. vendor_kernel_boot_modules.${DEVICE} (device specific modules)
 function concat_vendor_kernel_boot_modules() {
   cat ${SOC_MODULES_DIR}/vendor_kernel_boot_modules.monaco \
+    ${SOC_MODULES_DIR}/vendor_kernel_boot_modules.sw5100 \
     ${DEVICE_MODULES_LIST} > \
     ${OUT_DIR}/vendor_kernel_boot_modules.concat
   MODULES_LIST=${OUT_DIR}/vendor_kernel_boot_modules.concat
 }
 
 append_cmd POST_KERNEL_BUILD_CMDS "concat_vendor_kernel_boot_modules"
+
+# Concatenate the following files into a single file:
+# 1. vendor_kernel_boot_recovery_modules.sw5100
+# 2. vendor_kernel_boot_recovery_modules.${DEVICE}
+function concat_vendor_kernel_boot_recovery_modules() {
+  cat ${SOC_MODULES_DIR}/vendor_kernel_boot_recovery_modules.sw5100 \
+    ${DEVICE_MODULES_RECOVERY_LIST} > \
+    ${OUT_DIR}/vendor_kernel_boot_recovery_modules.concat
+  MODULES_RECOVERY_LIST=${OUT_DIR}/vendor_kernel_boot_recovery_modules.concat
+}
+
+append_cmd POST_KERNEL_BUILD_CMDS "concat_vendor_kernel_boot_recovery_modules"
 
 # Concatenate the following files into a single file
 # 1. vendor_dlkm.blocklist.monaco
