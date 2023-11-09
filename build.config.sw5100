@@ -1,4 +1,4 @@
-KCONFIG_EXT_PREFIX=${DEVICE_MODULES_DIR}
+KCONFIG_EXT_PREFIX=${SOC_MODULES_DIR}
 # TODO(b/231473697): use realpath --relative-to
 # rel_path does not work with Kleaf --config=local builds because
 # rel_path is not simplified enough (e.g. the following evaluates to
@@ -21,6 +21,30 @@ ${GKI_FRAGMENT_DEFCONFIG}"
 
 POST_DEFCONFIG_CMDS="rm ${ROOT_DIR}/${KERNEL_DIR}/arch/arm64/configs/${DEFCONFIG}"
 
+# Concatenate the following files into a single file:
+# 1. vendor_kernel_boot_modules.sw5100 (platform common modules)
+# 2. vendor_kernel_boot_modules.${DEVICE} (device specific modules)
+function concat_vendor_kernel_boot_modules() {
+  cat ${SOC_MODULES_DIR}/vendor_kernel_boot_modules.sw5100 \
+    ${DEVICE_MODULES_LIST} > \
+    ${OUT_DIR}/vendor_kernel_boot_modules.concat
+  MODULES_LIST=${OUT_DIR}/vendor_kernel_boot_modules.concat
+}
+
+append_cmd POST_KERNEL_BUILD_CMDS "concat_vendor_kernel_boot_modules"
+
+# Concatenate the following files into a single file
+# 1. vendor_dlkm.blocklist.sw5100
+# 2. vendor_dlkm.blocklist.${DEVICE}
+function concat_vendor_dlkm_blocklist() {
+  cat ${SOC_MODULES_DIR}/vendor_dlkm.blocklist.sw5100 \
+    ${DEVICE_VENDOR_DLKM_BLOCKLIST} > \
+    ${OUT_DIR}/vendor_dlkm_blocklist.concat
+  VENDOR_DLKM_MODULES_BLOCKLIST=${OUT_DIR}/vendor_dlkm_blocklist.concat
+}
+
+append_cmd POST_KERNEL_BUILD_CMDS "concat_vendor_dlkm_blocklist"
+
 MAKE_GOALS=""
 # Keep in sync with KERNEL_BOOT_IMG in download_gki.sh
 KERNEL_BINARY=Image
@@ -37,12 +61,12 @@ BOOT_IMAGE_HEADER_VERSION=4
 TRIM_UNUSED_MODULES=1
 # Required for devicetree overlay support.
 DTC_FLAGS="-@"
-DTC_INCLUDE=${ROOT_DIR}/${DEVICE_MODULES_DIR}/include/dtc
-MODULES_LIST=${DEVICE_MODULES_DIR}/vendor_kernel_boot_modules.sw5100
-MODULES_CHARGER_LIST=${DEVICE_MODULES_DIR}/vendor_kernel_boot_charger_modules.sw5100
-VENDOR_DLKM_MODULES_LIST=${DEVICE_MODULES_DIR}/vendor_dlkm_modules.sw5100
-VENDOR_DLKM_MODULES_BLOCKLIST=${DEVICE_MODULES_DIR}/vendor_dlkm.blocklist.sw5100
-VENDOR_DLKM_PROPS=${DEVICE_MODULES_DIR}/vendor_dlkm.props.sw5100
+DTC_INCLUDE=${ROOT_DIR}/${SOC_MODULES_DIR}/include/dtc
+MODULES_LIST=${SOC_MODULES_DIR}/vendor_kernel_boot_modules.sw5100
+MODULES_CHARGER_LIST=${SOC_MODULES_DIR}/vendor_kernel_boot_charger_modules.sw5100
+VENDOR_DLKM_MODULES_LIST=${SOC_MODULES_DIR}/vendor_dlkm_modules.sw5100
+VENDOR_DLKM_MODULES_BLOCKLIST=${SOC_MODULES_DIR}/vendor_dlkm.blocklist.sw5100
+VENDOR_DLKM_PROPS=${SOC_MODULES_DIR}/vendor_dlkm.props.sw5100
 
 FILES="
 google-dts-base/sw5100.dtb
