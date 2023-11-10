@@ -22,10 +22,10 @@ ${GKI_FRAGMENT_DEFCONFIG}"
 POST_DEFCONFIG_CMDS="rm ${ROOT_DIR}/${KERNEL_DIR}/arch/arm64/configs/${DEFCONFIG}"
 
 # Concatenate the following files into a single file:
-# 1. vendor_kernel_boot_modules.sw5100 (platform common modules)
+# 1. vendor_kernel_boot_modules.monaco (platform common modules)
 # 2. vendor_kernel_boot_modules.${DEVICE} (device specific modules)
 function concat_vendor_kernel_boot_modules() {
-  cat ${SOC_MODULES_DIR}/vendor_kernel_boot_modules.sw5100 \
+  cat ${SOC_MODULES_DIR}/vendor_kernel_boot_modules.monaco \
     ${DEVICE_MODULES_LIST} > \
     ${OUT_DIR}/vendor_kernel_boot_modules.concat
   MODULES_LIST=${OUT_DIR}/vendor_kernel_boot_modules.concat
@@ -34,10 +34,10 @@ function concat_vendor_kernel_boot_modules() {
 append_cmd POST_KERNEL_BUILD_CMDS "concat_vendor_kernel_boot_modules"
 
 # Concatenate the following files into a single file
-# 1. vendor_dlkm.blocklist.sw5100
+# 1. vendor_dlkm.blocklist.monaco
 # 2. vendor_dlkm.blocklist.${DEVICE}
 function concat_vendor_dlkm_blocklist() {
-  cat ${SOC_MODULES_DIR}/vendor_dlkm.blocklist.sw5100 \
+  cat ${SOC_MODULES_DIR}/vendor_dlkm.blocklist.monaco \
     ${DEVICE_VENDOR_DLKM_BLOCKLIST} > \
     ${OUT_DIR}/vendor_dlkm_blocklist.concat
   VENDOR_DLKM_MODULES_BLOCKLIST=${OUT_DIR}/vendor_dlkm_blocklist.concat
@@ -62,10 +62,10 @@ TRIM_UNUSED_MODULES=1
 # Required for devicetree overlay support.
 DTC_FLAGS="-@"
 DTC_INCLUDE=${ROOT_DIR}/${SOC_MODULES_DIR}/include/dtc
-MODULES_LIST=${SOC_MODULES_DIR}/vendor_kernel_boot_modules.sw5100
+MODULES_LIST=${SOC_MODULES_DIR}/vendor_kernel_boot_modules.monaco
 MODULES_CHARGER_LIST=${SOC_MODULES_DIR}/vendor_kernel_boot_charger_modules.sw5100
 VENDOR_DLKM_MODULES_LIST=${SOC_MODULES_DIR}/vendor_dlkm_modules.sw5100
-VENDOR_DLKM_MODULES_BLOCKLIST=${SOC_MODULES_DIR}/vendor_dlkm.blocklist.sw5100
+VENDOR_DLKM_MODULES_BLOCKLIST=${SOC_MODULES_DIR}/vendor_dlkm.blocklist.monaco
 VENDOR_DLKM_PROPS=${SOC_MODULES_DIR}/vendor_dlkm.props.sw5100
 
 FILES="
