@@ -126,6 +126,13 @@
 		compatible = "google,extcon-usb-shim";
 		extcon = <&pm5100_charger>;
 	};
+
+	google_hvdcp: google,hvdcp {
+		compatible = "google,smblite-hvdcp";
+		google,qcom-psy = "qcom_usb";
+		google,shim-psy = "usb";
+		status = "disabled";
+	};
 };
 
 &pm5100_qbg {
