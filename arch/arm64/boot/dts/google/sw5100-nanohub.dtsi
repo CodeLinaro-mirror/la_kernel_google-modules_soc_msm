@@ -68,8 +68,9 @@
 			pinconf {
 				pins = "gpio6";
 				function = "normal";
-				qcom,drive-strength = <PMIC_GPIO_STRENGTH_HIGH>;
-				bias-disable;
+				qcom,drive-strength = <PMIC_GPIO_STRENGTH_LOW>;
+				bias-pull-up;
+				drive-open-drain;
 				output-high;
 			};
 		};
