@@ -19,11 +19,21 @@ Controller state transitions illustrated below in graphviz format:
 		SETTLE_MONITOR -> NEGOTIATION [label="Voltage changed"]
 		SETTLE_MONITOR -> USBIN_RESUME_WAIT [label="Voltage remained consistent"]
 
-		USBIN_RESUME_WAIT -> DONE [label="usbin resumed"]
+		USBIN_RESUME_WAIT -> DONE [label="usbin resumed && !abandoning"]
+		USBIN_RESUME_WAIT -> ABANDONED [label="usbin resumed && abandoning", fontcolor=maroon, color=maroon]
 		DONE -> OFF [label="unplug"]
 
 		PAUSE -> ENTER_IDLE_WAIT [label="PMIC boost=0\n&& previous state=ENTER_IDLE_WAIT", fontcolor=navy, color=navy]
 		PAUSE -> NEGOTIATION [label="PMIC boost=0\n&& previous state=NEGOTIATION", fontcolor=navy, color=navy]
+
+		USBIN_SUSPEND_WAIT -> ABANDON_WAIT [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
+		ENTER_IDLE_WAIT -> ABANDON_WAIT [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
+		NEGOTIATION -> ABANDON_WAIT [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
+		SETTLE_MONITOR -> ABANDON_WAIT [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
+
+		ABANDON_WAIT -> USBIN_RESUME_WAIT [label="Abandon command sent", fontcolor=maroon, color=maroon]
+		ABANDON_WAIT -> PAUSE [label="PMIC boost=1", fontcolor=teal, color=teal]
+		ABANDONED -> OFF [label="unplug"]
 	}
 */
 
@@ -53,6 +63,7 @@ Controller state transitions illustrated below in graphviz format:
 #define VOLTAGE_CHECK_RETRY_MS 50
 #define WAIT_DISABLED U32_MAX
 #define BOOST_DISABLE_HOLDOFF_MS 250
+#define ABANDON_SWITCH_WAIT_MS 200
 
 #define STATES \
 	X(OFF) \
@@ -62,7 +73,9 @@ Controller state transitions illustrated below in graphviz format:
 	X(NEGOTIATION) \
 	X(SETTLE_MONITOR) \
 	X(USBIN_RESUME_WAIT) \
-	X(DONE)
+	X(DONE) \
+	X(ABANDON_WAIT) \
+	X(ABANDONED)
 
 #define CMDS \
 	X(IDLE) \
@@ -115,6 +128,9 @@ struct session_data {
 	 * command is sent.
 	 */
 	bool slow_waits;
+
+	bool abandon;
+	unsigned int total_elapsed_ms[NUM_HVDCP_STATES];
 };
 
 struct cmd_wait_info {
@@ -139,6 +155,7 @@ struct hvdcp {
 	u16 cmd_retry_wait_ms;
 	u16 settle_monitor_ms;
 	u32 voltage_ceiling;
+	u32 abandon_timeout_ms;
 	struct device *dev;
 	struct power_supply *shim_psy;
 	struct smblite_shim *smblite_shim;
@@ -291,19 +308,24 @@ static void clear_state_data_locked(struct state_data *data)
 	data->last_state_work_kt = 0;
 }
 
-static void update_elapsed_time_locked(struct state_data *data)
+static void update_elapsed_time_locked(struct hvdcp *hvdcp)
 {
+	struct session_data *sesh_data = &hvdcp->sesh_data;
+	struct state_data *state_data = &hvdcp->state_data;
 	ktime_t now = ktime_get_boottime();
-	data->elapsed_ms += ktime_ms_delta(now, data->last_elapsed_check_kt);
-	data->last_elapsed_check_kt = now;
+	unsigned int delta = ktime_ms_delta(now,
+					state_data->last_elapsed_check_kt);
+
+	state_data->elapsed_ms += delta;
+	state_data->last_elapsed_check_kt = now;
+
+	sesh_data->total_elapsed_ms[hvdcp->state] += delta;
 }
 
 static void update_state_locked(struct hvdcp *hvdcp,
 				enum hvdcp_state new_state)
 {
-	struct state_data *state_data = &hvdcp->state_data;
-
-	update_elapsed_time_locked(state_data);
+	update_elapsed_time_locked(hvdcp);
 	hvdcp->state_data.last_state_work_kt = ktime_get_boottime();
 
 	if (new_state != hvdcp->state) {
@@ -311,10 +333,13 @@ static void update_state_locked(struct hvdcp *hvdcp,
 			state_str[hvdcp->state],
 			state_str[new_state]);
 		hvdcp->state = new_state;
-		clear_state_data_locked(state_data);
+		clear_state_data_locked(&hvdcp->state_data);
 	}
 }
 
+/* Do not clear elapsed totals so they can be still be inspected after device
+ * is taken off-charger
+ */
 static void reset_state_locked(struct hvdcp *hvdcp)
 {
 	update_state_locked(hvdcp, HVDCP_OFF);
@@ -323,6 +348,7 @@ static void reset_state_locked(struct hvdcp *hvdcp)
 	hvdcp->sesh_data.pause = false;
 	hvdcp->sesh_data.pre_pause_state = NUM_HVDCP_STATES;
 	hvdcp->sesh_data.slow_waits = false;
+	hvdcp->sesh_data.abandon = false;
 	clear_state_data_locked(&hvdcp->state_data);
 	set_voltage_max(0);
 }
@@ -330,7 +356,33 @@ static void reset_state_locked(struct hvdcp *hvdcp)
 static bool is_pausable_state(enum hvdcp_state state)
 {
 	return (state == HVDCP_ENTER_IDLE_WAIT)
-		|| (state == HVDCP_NEGOTIATION);
+		|| (state == HVDCP_NEGOTIATION)
+		|| (state == HVDCP_ABANDON_WAIT);
+}
+
+static bool is_active_state(enum hvdcp_state state)
+{
+	switch (state) {
+	case HVDCP_USBIN_SUSPEND_WAIT:
+	case HVDCP_ENTER_IDLE_WAIT:
+	case HVDCP_NEGOTIATION:
+	case HVDCP_SETTLE_MONITOR:
+		return true;
+	default:
+		return false;
+	}
+}
+
+static unsigned int time_active_ms_locked(struct session_data *sesh_data) {
+	unsigned int total = 0;
+	enum hvdcp_state x;
+
+	for (x = HVDCP_OFF; x < NUM_HVDCP_STATES; x++) {
+		if (is_active_state(x))
+			total += sesh_data->total_elapsed_ms[x];
+	}
+
+	return total;
 }
 
 static void controller_work(struct work_struct *work)
@@ -348,11 +400,12 @@ static void controller_work(struct work_struct *work)
 	unsigned int waited_dur_ms;
 	ktime_t now;
 	bool is_boost_en = smblite_lib_is_boost_en(hvdcp->smblite_shim->chg);
+	bool past_abandon_timeout;
 
 	dev_dbg(hvdcp->dev, "entry\n");
 
 	mutex_lock(&hvdcp->lock);
-	update_elapsed_time_locked(state_data);
+	update_elapsed_time_locked(hvdcp);
 
 	ret = smblite_lib_get_prop_usb_present(hvdcp->smblite_shim->chg,
 					&plugged);
@@ -363,6 +416,21 @@ static void controller_work(struct work_struct *work)
 	}
 
 	new_state = hvdcp->state;
+
+	dev_dbg(hvdcp->dev, "Total active time: %u\n",
+		time_active_ms_locked(&hvdcp->sesh_data));
+
+	past_abandon_timeout =
+		time_active_ms_locked(&hvdcp->sesh_data) > hvdcp->abandon_timeout_ms;
+
+	if (!sesh_data->abandon && past_abandon_timeout
+		&& is_active_state(hvdcp->state)) {
+		dev_dbg(hvdcp->dev, "Abandoning!\n");
+		sesh_data->abandon = true;
+		new_state = HVDCP_ABANDON_WAIT;
+		wait_ms = ABANDON_SWITCH_WAIT_MS;
+		goto out;
+	}
 
 	if (is_boost_en) {
 		dev_dbg(hvdcp->dev, "Boost detected, pausing\n");
@@ -512,7 +580,24 @@ static void controller_work(struct work_struct *work)
 			wait_ms = SUSPEND_WAIT_MS;
 			break;
 		}
-		new_state = HVDCP_DONE;
+		if (sesh_data->abandon)
+			new_state = HVDCP_ABANDONED;
+		else
+			new_state = HVDCP_DONE;
+		break;
+	case HVDCP_ABANDON_WAIT:
+		ret = run_cmd(hvdcp, CMD_FORCE_5V, &wait_ms);
+		if (ret == -EAGAIN) {
+			/* Expecting pause state transition */
+			wait_ms = 0;
+			break;
+		}
+		if (ret != 0) {
+			wait_ms = hvdcp->cmd_retry_wait_ms;
+			break;
+		}
+		new_state = HVDCP_USBIN_RESUME_WAIT;
+		break;
 	default:
 		break;
 	}
@@ -550,11 +635,17 @@ static int hvdcp_req_notify(struct notifier_block *nb,
 
 	mutex_lock(&hvdcp->lock);
 	if (hvdcp->state == HVDCP_OFF) {
+		memset(hvdcp->sesh_data.total_elapsed_ms, 0,
+			sizeof(hvdcp->sesh_data.total_elapsed_ms));
 		reset_state_locked(hvdcp);
 	}
-	if (hvdcp->state != HVDCP_DONE) {
-		schedule_work(&hvdcp->controller_work);
+	if ((hvdcp->state == HVDCP_DONE)
+		|| ((hvdcp->state) == HVDCP_ABANDONED)) {
+		goto out;
 	}
+	schedule_work(&hvdcp->controller_work);
+
+out:
 	mutex_unlock(&hvdcp->lock);
 
 	return NOTIFY_OK;
@@ -588,7 +679,9 @@ static int boost_notify(struct notifier_block *nb, unsigned long boost_en,
 
 	mutex_lock(&hvdcp->lock);
 
-	if ((hvdcp->state == HVDCP_OFF) || (hvdcp->state == HVDCP_DONE))
+	if ((hvdcp->state == HVDCP_OFF)
+		|| (hvdcp->state == HVDCP_DONE)
+		|| (hvdcp->state == HVDCP_ABANDONED))
 		goto out;
 
 	/* Only activate pause trigger. If boost gets disabled by the time the
@@ -729,6 +822,7 @@ static int hvdcp_probe(struct platform_device *pdev)
 	hvdcp->settle_monitor_ms = 6000;
 
 	hvdcp->voltage_ceiling = 5500000;
+	hvdcp->abandon_timeout_ms = 60000;
 
 	reset_state_locked(hvdcp);
 
