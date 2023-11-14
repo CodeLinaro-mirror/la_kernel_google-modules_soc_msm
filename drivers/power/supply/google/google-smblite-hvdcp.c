@@ -10,15 +10,20 @@ Controller state transitions illustrated below in graphviz format:
 		USBIN_SUSPEND_WAIT -> ENTER_IDLE_WAIT [label="usbin suspended"]
 
 		ENTER_IDLE_WAIT -> NEGOTIATION [label="Charger in QC3.0 idle mode"]
+		ENTER_IDLE_WAIT -> PAUSE [label="PMIC boost=1", fontcolor=teal, color=teal]
 
 		NEGOTIATION -> NEGOTIATION [label="Voltage adjusted"]
 		NEGOTIATION -> SETTLE_MONITOR [label="Voltage within target"]
+		NEGOTIATION -> PAUSE [label="PMIC boost=1", fontcolor=teal, color=teal]
 
 		SETTLE_MONITOR -> NEGOTIATION [label="Voltage changed"]
 		SETTLE_MONITOR -> USBIN_RESUME_WAIT [label="Voltage remained consistent"]
 
 		USBIN_RESUME_WAIT -> DONE [label="usbin resumed"]
 		DONE -> OFF [label="unplug"]
+
+		PAUSE -> ENTER_IDLE_WAIT [label="PMIC boost=0\n&& previous state=ENTER_IDLE_WAIT", fontcolor=navy, color=navy]
+		PAUSE -> NEGOTIATION [label="PMIC boost=0\n&& previous state=NEGOTIATION", fontcolor=navy, color=navy]
 	}
 */
 
@@ -47,9 +52,11 @@ Controller state transitions illustrated below in graphviz format:
 #define SUSPEND_WAIT_MS 50
 #define VOLTAGE_CHECK_RETRY_MS 50
 #define WAIT_DISABLED U32_MAX
+#define BOOST_DISABLE_HOLDOFF_MS 250
 
 #define STATES \
 	X(OFF) \
+	X(PAUSE) \
 	X(USBIN_SUSPEND_WAIT) \
 	X(ENTER_IDLE_WAIT) \
 	X(NEGOTIATION) \
@@ -98,6 +105,9 @@ struct state_data {
 };
 
 struct session_data {
+	enum hvdcp_state pre_pause_state;
+	bool pause;
+
 	/*
 	 * Slow waits are enabled if a charger voltage change occurs while
 	 * in SETTLE_MONITOR state. Spacing out voltage increment / decrement
@@ -118,6 +128,7 @@ struct hvdcp {
 	struct mutex lock;
 	struct notifier_block hvdcp_req_nb;
 	struct notifier_block plugin_nb;
+	struct notifier_block boost_nb;
 	struct work_struct controller_work;
 	struct alarm controller_alarm;
 	enum hvdcp_state state;
@@ -309,9 +320,17 @@ static void reset_state_locked(struct hvdcp *hvdcp)
 	update_state_locked(hvdcp, HVDCP_OFF);
 	alarm_try_to_cancel(&hvdcp->controller_alarm);
 	suspend_usbin(hvdcp, false);
+	hvdcp->sesh_data.pause = false;
+	hvdcp->sesh_data.pre_pause_state = NUM_HVDCP_STATES;
 	hvdcp->sesh_data.slow_waits = false;
 	clear_state_data_locked(&hvdcp->state_data);
 	set_voltage_max(0);
+}
+
+static bool is_pausable_state(enum hvdcp_state state)
+{
+	return (state == HVDCP_ENTER_IDLE_WAIT)
+		|| (state == HVDCP_NEGOTIATION);
 }
 
 static void controller_work(struct work_struct *work)
@@ -328,6 +347,7 @@ static void controller_work(struct work_struct *work)
 	unsigned int wait_ms = WAIT_DISABLED;
 	unsigned int waited_dur_ms;
 	ktime_t now;
+	bool is_boost_en = smblite_lib_is_boost_en(hvdcp->smblite_shim->chg);
 
 	dev_dbg(hvdcp->dev, "entry\n");
 
@@ -343,6 +363,37 @@ static void controller_work(struct work_struct *work)
 	}
 
 	new_state = hvdcp->state;
+
+	if (is_boost_en) {
+		dev_dbg(hvdcp->dev, "Boost detected, pausing\n");
+		sesh_data->pause = true;
+	} else if (sesh_data->pause) {
+		dev_dbg(hvdcp->dev, "Boost off detected, resuming\n");
+		sesh_data->pause = false;
+
+		/*
+		 * Schedule a wait in case boost was just turned off so PMIC can
+		 * settle.
+		 */
+		wait_ms = BOOST_DISABLE_HOLDOFF_MS;
+		goto out;
+	}
+
+	if (sesh_data->pause) {
+		if (is_pausable_state(hvdcp->state)) {
+			sesh_data->pre_pause_state = hvdcp->state;
+			new_state = HVDCP_PAUSE;
+			goto out;
+		}
+	} else {
+		if ((hvdcp->state == HVDCP_PAUSE)
+			&& is_pausable_state(sesh_data->pre_pause_state)) {
+			new_state = sesh_data->pre_pause_state;
+			sesh_data->pre_pause_state = NUM_HVDCP_STATES;
+			wait_ms = 0;
+			goto out;
+		}
+	}
 
 	now = ktime_get_boottime();
 	waited_dur_ms = ktime_ms_delta(now, state_data->last_state_work_kt);
@@ -383,6 +434,14 @@ static void controller_work(struct work_struct *work)
 		break;
 	case HVDCP_ENTER_IDLE_WAIT:
 		ret = run_cmd(hvdcp, CMD_IDLE, &wait_ms);
+		if (ret == -EAGAIN) {
+			/*
+			 * Expecting pause. Force a controller loop rerun
+			 * to hit the pause handling above
+			 */
+			wait_ms = 0;
+			break;
+		}
 		if (ret != 0) {
 			wait_ms = hvdcp->cmd_retry_wait_ms;
 			break;
@@ -403,6 +462,11 @@ static void controller_work(struct work_struct *work)
 		}
 		cmd = (delta > 0) ? CMD_INCREMENT : CMD_DECREMENT;
 		ret = run_cmd(hvdcp, cmd, &wait_ms);
+		if (ret == -EAGAIN) {
+			/* Expecting pause state transition */
+			wait_ms = 0;
+			break;
+		}
 		if (ret != 0) {
 			wait_ms = hvdcp->cmd_retry_wait_ms;
 			break;
@@ -481,13 +545,18 @@ static int hvdcp_req_notify(struct notifier_block *nb,
 			unsigned long unused_a, void *unused_b)
 {
 	struct hvdcp *hvdcp = container_of(nb, struct hvdcp, hvdcp_req_nb);
+
 	dev_dbg(hvdcp->dev, "entry\n");
+
 	mutex_lock(&hvdcp->lock);
 	if (hvdcp->state == HVDCP_OFF) {
 		reset_state_locked(hvdcp);
+	}
+	if (hvdcp->state != HVDCP_DONE) {
 		schedule_work(&hvdcp->controller_work);
 	}
 	mutex_unlock(&hvdcp->lock);
+
 	return NOTIFY_OK;
 }
 
@@ -507,6 +576,33 @@ static int plugin_notify(struct notifier_block *nb, unsigned long plugged,
 		reset_state_locked(hvdcp);
 		mutex_unlock(&hvdcp->lock);
 	}
+
+	return NOTIFY_OK;
+}
+
+static int boost_notify(struct notifier_block *nb, unsigned long boost_en,
+			void *unused)
+{
+	struct hvdcp *hvdcp = container_of(nb, struct hvdcp, boost_nb);
+	dev_dbg(hvdcp->dev, "boost: %u\n", boost_en);
+
+	mutex_lock(&hvdcp->lock);
+
+	if ((hvdcp->state == HVDCP_OFF) || (hvdcp->state == HVDCP_DONE))
+		goto out;
+
+	/* Only activate pause trigger. If boost gets disabled by the time the
+	 * control loop runs, it will play it safe and wait before unpausing
+	 * and resuming state processing.
+	 */
+	if (((enum smblite_shim_boost_sts)boost_en) == SMBLITE_SHIM_BOOST_EN) {
+		dev_dbg(hvdcp->dev, "pausing\n");
+		hvdcp->sesh_data.pause = true;
+	}
+
+	schedule_work(&hvdcp->controller_work);
+out:
+	mutex_unlock(&hvdcp->lock);
 
 	return NOTIFY_OK;
 }
@@ -654,10 +750,22 @@ static int hvdcp_probe(struct platform_device *pdev)
 		goto fail_hvdcp_nb;
 	}
 
+	hvdcp->boost_nb.notifier_call = boost_notify;
+	ret = smblite_shim_boost_register_notifier(hvdcp->smblite_shim,
+						&hvdcp->boost_nb);
+	if (ret != 0) {
+		dev_err(hvdcp->dev, "Couldn't register boost notifier (%d)\n",
+			ret);
+		goto fail_boost_nb;
+	}
+
 	setup_sysfs(hvdcp);
 
 	return 0;
 
+fail_boost_nb:
+	smblite_shim_hvdcp_req_unregister_notifier(hvdcp->smblite_shim,
+						&hvdcp->hvdcp_req_nb);
 fail_hvdcp_nb:
 	smblite_shim_plugin_unregister_notifier(hvdcp->smblite_shim,
 						&hvdcp->plugin_nb);
@@ -668,11 +776,14 @@ fail:
 static int hvdcp_remove(struct platform_device *pdev)
 {
 	struct hvdcp *hvdcp = platform_get_drvdata(pdev);
+	alarm_try_to_cancel(&hvdcp->controller_alarm);
 	teardown_sysfs(hvdcp);
 	smblite_shim_hvdcp_req_unregister_notifier(hvdcp->smblite_shim,
 						&hvdcp->hvdcp_req_nb);
 	smblite_shim_plugin_unregister_notifier(hvdcp->smblite_shim,
 						&hvdcp->plugin_nb);
+	smblite_shim_boost_unregister_notifier(hvdcp->smblite_shim,
+					&hvdcp->boost_nb);
 	alarm_try_to_cancel(&hvdcp->controller_alarm);
 	power_supply_put(hvdcp->shim_psy);
 	platform_set_drvdata(pdev, NULL);
