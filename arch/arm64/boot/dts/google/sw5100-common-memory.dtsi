@@ -7,6 +7,16 @@
 		reg-names = "bl_log", "bl_old_log";
 		memory-region = <&bldr_log_reserved>;
 	};
+
+	google,debug-snapshot-debug-kinfo {
+		compatible = "google,debug-snapshot-debug-kinfo";
+		memory-region = <&kinfo_mem>;
+	};
+
+	google,debug-kinfo {
+		compatible = "google,debug-kinfo";
+		memory-region = <&kinfo_mem>;
+	};
 };
 
 &{/reserved-memory} {
@@ -21,6 +31,11 @@
 
 	bldr_log_reserved: bldr_log_reserved@62300000 {
 		reg = <0 0x62300000 0x0 0x00100000>;
+		no-map;
+	};
+
+	kinfo_mem: kinfo_mem@62400000 {
+		reg = <0 0x62400000 0x0 0x00001000>;
 		no-map;
 	};
 };
