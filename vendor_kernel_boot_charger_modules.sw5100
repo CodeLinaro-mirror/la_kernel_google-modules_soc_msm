@@ -1,7 +1,8 @@
 #
 # sw5100 common modules loaded during first stage init when booting into
 # charger mode from vendor_kernel_boot
-# (platform common modules are from vendor_kernel_boot_modules.sw5100)
+# (This list is concatenated with the platform common modules
+# from vendor_kernel_boot_modules.monaco)
 #
 qpnp-smblite-main.ko
 qti-qbg-main.ko
