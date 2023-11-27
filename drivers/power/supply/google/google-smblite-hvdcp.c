@@ -145,6 +145,7 @@ struct hvdcp {
 	struct notifier_block hvdcp_req_nb;
 	struct notifier_block plugin_nb;
 	struct notifier_block boost_nb;
+	struct workqueue_struct *controller_q;
 	struct work_struct controller_work;
 	struct alarm controller_alarm;
 	enum hvdcp_state state;
@@ -396,13 +397,16 @@ static void controller_work(struct work_struct *work)
 	union power_supply_propval plugged;
 	struct session_data *sesh_data = &hvdcp->sesh_data;
 	struct state_data *state_data = &hvdcp->state_data;
-	unsigned int wait_ms = WAIT_DISABLED;
+	unsigned int wait_ms;
 	unsigned int waited_dur_ms;
 	ktime_t now;
-	bool is_boost_en = smblite_lib_is_boost_en(hvdcp->smblite_shim->chg);
+	bool is_boost_en;
 	bool past_abandon_timeout;
 
+rerun_controller:
 	dev_dbg(hvdcp->dev, "entry\n");
+	is_boost_en = smblite_lib_is_boost_en(hvdcp->smblite_shim->chg);
+	wait_ms = WAIT_DISABLED;
 
 	mutex_lock(&hvdcp->lock);
 	update_elapsed_time_locked(hvdcp);
@@ -611,6 +615,10 @@ out:
 			wait_ms);
 		state_data->wait_ms = wait_ms;
 		alarm_try_to_cancel(&hvdcp->controller_alarm);
+
+		if (wait_ms == 0)
+			goto rerun_controller;
+
 		alarm_start_relative(&hvdcp->controller_alarm,
 				ms_to_ktime(wait_ms));
 	}
@@ -621,8 +629,10 @@ controller_alarm_expired(struct alarm *alarm, ktime_t time)
 {
 	struct hvdcp *hvdcp = container_of(alarm, struct hvdcp,
 					controller_alarm);
+
 	dev_dbg(hvdcp->dev, "entry\n");
-	schedule_work(&hvdcp->controller_work);
+
+	queue_work(hvdcp->controller_q, &hvdcp->controller_work);
 	return ALARMTIMER_NORESTART;
 }
 
@@ -643,8 +653,8 @@ static int hvdcp_req_notify(struct notifier_block *nb,
 		|| ((hvdcp->state) == HVDCP_ABANDONED)) {
 		goto out;
 	}
-	schedule_work(&hvdcp->controller_work);
 
+	queue_work(hvdcp->controller_q, &hvdcp->controller_work);
 out:
 	mutex_unlock(&hvdcp->lock);
 
@@ -693,7 +703,7 @@ static int boost_notify(struct notifier_block *nb, unsigned long boost_en,
 		hvdcp->sesh_data.pause = true;
 	}
 
-	schedule_work(&hvdcp->controller_work);
+	queue_work(hvdcp->controller_q, &hvdcp->controller_work);
 out:
 	mutex_unlock(&hvdcp->lock);
 
@@ -791,6 +801,12 @@ static int hvdcp_probe(struct platform_device *pdev)
 	if (!hvdcp)
 		return -ENOMEM;
 
+	hvdcp->controller_q = alloc_ordered_workqueue("goog-hvdcp-ctrl", 0);
+	if (!hvdcp->controller_q) {
+		dev_err(&pdev->dev, "Could not alloc wq!\n");
+		return -ENOMEM;
+	}
+
 	platform_set_drvdata(pdev, hvdcp);
 	hvdcp->dev = &pdev->dev;
 
@@ -854,7 +870,6 @@ static int hvdcp_probe(struct platform_device *pdev)
 	}
 
 	setup_sysfs(hvdcp);
-
 	return 0;
 
 fail_boost_nb:
@@ -864,6 +879,7 @@ fail_hvdcp_nb:
 	smblite_shim_plugin_unregister_notifier(hvdcp->smblite_shim,
 						&hvdcp->plugin_nb);
 fail:
+	destroy_workqueue(hvdcp->controller_q);
 	return ret;
 }
 
@@ -880,9 +896,31 @@ static int hvdcp_remove(struct platform_device *pdev)
 					&hvdcp->boost_nb);
 	alarm_try_to_cancel(&hvdcp->controller_alarm);
 	power_supply_put(hvdcp->shim_psy);
+	destroy_workqueue(hvdcp->controller_q);
 	platform_set_drvdata(pdev, NULL);
 	return 0;
 }
+
+static int hvdcp_pm_suspend(struct device *dev)
+{
+	struct platform_device *pdev =
+		container_of(dev, struct platform_device, dev);
+	struct hvdcp *hvdcp = platform_get_drvdata(pdev);
+
+	dev_dbg(dev, "entry\n");
+	flush_workqueue(hvdcp->controller_q);
+	return 0;
+}
+
+static int hvdcp_pm_resume(struct device *dev)
+{
+	dev_dbg(dev, "entry\n");
+	return 0;
+}
+
+static const struct dev_pm_ops hvdcp_pm_ops = {
+	SET_SYSTEM_SLEEP_PM_OPS(hvdcp_pm_suspend, hvdcp_pm_resume)
+};
 
 static const struct of_device_id match_table[] = {
 	{ .compatible = "google,smblite-hvdcp" },
@@ -894,7 +932,7 @@ static struct platform_driver hvdcp_driver = {
 	.driver	= {
 		.name = "google-smblite-hvdcp",
 		.of_match_table	= of_match_ptr(match_table),
-		.pm = NULL,
+		.pm = &hvdcp_pm_ops,
 	},
 	.probe		= hvdcp_probe,
 	.remove		= hvdcp_remove,
