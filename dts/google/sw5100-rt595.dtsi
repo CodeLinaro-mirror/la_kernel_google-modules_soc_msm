@@ -73,6 +73,12 @@
 		/* TRICKLE-DEFEND threshold */
 		google,bd-trickle-recharge-soc = <80>;
 
+		/* decide boot to OS or off-mode charging, needs HW support */
+		google,shutdown-flag-disable;
+
+		/* Delay 5000 ms between retries until sw5100_bms is ready */
+		google,batt-init-delay = <5000>;
+
 		google,chg-battery-capacity = <306>;
 
 		/* charge table */
