@@ -356,6 +356,10 @@
 	};
 };
 
+&socd_trip {
+	temperature = <100>;
+};
+
 &quat_mi2s_sck_active {
 	config {
 		drive-strength = <2>;   /* 2 mA */
