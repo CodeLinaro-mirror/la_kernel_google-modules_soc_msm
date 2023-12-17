@@ -98,6 +98,7 @@ private/msm-google-modules/mm/msm_ext_display
 private/msm-google-modules/mm/sync_fence
 private/msm-google-modules/mmrm
 private/msm-google-modules/securemsm
+private/msm-google-modules/securemsm/smmu-proxy
 private/msm-google-modules/video
 private/google-modules/soc/msm/usb_shim
 private/google-modules/soc/msm/debug_kinfo
