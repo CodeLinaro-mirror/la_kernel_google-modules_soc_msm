@@ -17,6 +17,17 @@
 		compatible = "google,debug-kinfo";
 		memory-region = <&kinfo_mem>;
 	};
+
+	google,debug-reset-msg {
+		compatible = "google,debug-reset-msg";
+		memory-region = <&reset_msg_mem>;
+	};
+
+	qcom,msm-imem@c125000 {
+		reset_msg_mem: reset_message@f00 {
+			reg = <0xf00 0xf8>, <0xff8 0x8>;
+		};
+	};
 };
 
 &{/reserved-memory} {
