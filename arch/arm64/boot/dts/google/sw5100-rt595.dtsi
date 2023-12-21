@@ -399,6 +399,9 @@
 
 &besbev_codec {
 	qcom,visense-support = <0>;
+	qcom,cam-therm-enabled = <0>;
+	io-channels = <&pm5100_adc PM5100_ADC5_GEN3_AMUX4_THM_100K_PU>;
+	io-channel-names = "cam_therm";
 };
 
 &monaco_snd {
