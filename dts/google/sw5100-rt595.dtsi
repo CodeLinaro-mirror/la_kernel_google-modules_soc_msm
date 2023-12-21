@@ -76,8 +76,8 @@
 		/* decide boot to OS or off-mode charging, needs HW support */
 		google,shutdown-flag-disable;
 
-		/* Delay 5000 ms between retries until sw5100_bms is ready */
-		google,batt-init-delay = <5000>;
+		/* Delay 3000 ms between retries until sw5100_bms is ready */
+		google,batt-init-delay = <3000>;
 
 		google,chg-battery-capacity = <306>;
 
@@ -124,6 +124,13 @@
 	extcon_usb_shim: extcon_usb_shim {
 		compatible = "google,extcon-usb-shim";
 		extcon = <&pm5100_charger>;
+	};
+
+	google_hvdcp: google,hvdcp {
+		compatible = "google,smblite-hvdcp";
+		google,qcom-psy = "qcom_usb";
+		google,shim-psy = "usb";
+		status = "disabled";
 	};
 };
 
@@ -346,6 +353,10 @@
 			};
 		};
 	};
+};
+
+&socd_trip {
+	temperature = <100>;
 };
 
 &quat_mi2s_sck_active {
