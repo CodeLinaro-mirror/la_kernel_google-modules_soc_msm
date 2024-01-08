@@ -102,6 +102,7 @@ private/msm-google-modules/securemsm/smmu-proxy
 private/msm-google-modules/video
 private/google-modules/soc/msm/usb_shim
 private/google-modules/soc/msm/debug_kinfo
+private/google-modules/soc/msm/restart_debug
 "
 
 if false; then
