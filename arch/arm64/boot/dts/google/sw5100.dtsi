@@ -59,6 +59,10 @@
 
 };
 
+&pm5100_l28 {
+	regulator-max-microvolt = <3304000>;
+};
+
 &pm5100_charger {
 	qcom,battery-data = <&sw5100_batterydata>;
 	/delete-property/ qcom,fcc-stepping-enable;
