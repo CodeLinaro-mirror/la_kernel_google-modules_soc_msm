@@ -40,7 +40,7 @@ struct extcon_usb_shim {
 	/* Whether the USB PHY will be force disabled */
 	bool usb_force_disable;
 
-	bool force_report_connected;
+	bool spoof_connected;
 };
 
 static void update(struct extcon_usb_shim *shim, bool *state, bool newval)
@@ -53,7 +53,7 @@ static void update(struct extcon_usb_shim *shim, bool *state, bool newval)
 		*state = newval;
 
 	usb_on = shim->supplier_connected && !shim->usb_force_disable;
-	usb_on |= !!shim->force_report_connected;
+	usb_on |= !!shim->spoof_connected;
 
 	if (usb_on) {
 		prop.intval = false;
@@ -117,6 +117,38 @@ static ssize_t force_disable_show(struct device *dev,
 }
 
 static const DEVICE_ATTR_RW(force_disable);
+
+static ssize_t spoof_connected_store(struct device *dev,
+				struct device_attribute *attr,
+				const char *buf, size_t count)
+{
+	struct platform_device *pdev = container_of(dev,
+						struct platform_device, dev);
+	struct extcon_usb_shim *shim = platform_get_drvdata(pdev);
+	bool spoof_connected;
+	int ret;
+
+	ret = kstrtobool(buf, &spoof_connected);
+	if (ret < 0) {
+		return ret;
+	}
+
+	update(shim, &shim->spoof_connected, spoof_connected);
+
+	return count;
+}
+
+static ssize_t spoof_connected_show(struct device *dev,
+				struct device_attribute *attr, char *buf)
+{
+	struct platform_device *pdev = container_of(dev,
+						struct platform_device, dev);
+	struct extcon_usb_shim *shim = platform_get_drvdata(pdev);
+
+	return scnprintf(buf, PAGE_SIZE, "%u\n", shim->spoof_connected);
+}
+
+static const DEVICE_ATTR_RW(spoof_connected);
 
 static int supplier_notification_setup(struct extcon_usb_shim *shim)
 {
@@ -194,12 +226,22 @@ static int setup_sysfs(struct extcon_usb_shim *shim)
 		ret = 0;
 	}
 
+	ret = device_create_file(shim->dev, &dev_attr_spoof_connected);
+	if (ret < 0) {
+		dev_err(dev, "Failed to create %s: %d\n",
+			dev_attr_spoof_connected.attr.name, ret);
+
+		/* Nonfatal*/
+		ret = 0;
+	}
+
 	return ret;
 }
 
 static void teardown_sysfs(struct extcon_usb_shim *shim)
 {
 	device_remove_file(shim->dev, &dev_attr_force_disable);
+	device_remove_file(shim->dev, &dev_attr_spoof_connected);
 }
 
 static void setup_gating_enabled(struct extcon_usb_shim *shim)
@@ -242,13 +284,14 @@ static int extcon_usb_shim_probe(struct platform_device *pdev)
 
 	ret = supplier_notification_setup(shim);
 	if (ret < 0) {
-		/* Spoof the connection.
-		 * USB PHY will turn on and facilitate debug.
+		/*
+		 * Spoof the connection so that the USB PHY will turn on and
+		 * facilitate debug.
 		 */
 		dev_err(shim->dev,
 			"Supplier notification setup failed: %d\n", ret);
 		dev_err(shim->dev, "Extcon will report as connected\n");
-		shim->force_report_connected = true;
+		shim->spoof_connected = true;
 	}
 
 	ret = setup_sysfs(shim);
