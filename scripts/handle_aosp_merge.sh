@@ -4,6 +4,8 @@
 # Update the common kernel git sha, merge new changes from the common kernel
 # to the device kernel, and update the GKI kernel prebuilt binaries.
 
+source private/google-modules/soc/msm/scripts/script_utils.sh
+
 # Tracking bug of aosp-merge event
 MERGE_BUG=${MERGE_BUG:-"NA"}
 
@@ -29,8 +31,6 @@ TOPIC=${TOPIC:-WK`date +%U`_AOSP_MERGE_${KERNEL_MANIFEST}_AND_${AOSP_BRANCH}}
 DEVICE_KERNEL_DIR=${DEVICE_KERNEL_DIR:-"private/msm-google"}
 
 GKI_KERNEL_DIR=${GKI_KERNEL_DIR:-"common"}
-
-SCRIPTS_DIR="private/google-modules/soc/msm/scripts"
 
 CUR_DIR=$(pwd)
 

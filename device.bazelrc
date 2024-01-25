@@ -13,10 +13,21 @@ build:download_gki --action_env=KLEAF_DOWNLOAD_BUILD_NUMBER_MAP="gki_prebuilts=1
 build:no_download_gki --use_prebuilt_gki=false
 
 # disable GKI prebuilts by default
-#build --config=no_download_gki
+build --config=no_download_gki
 
 # enable GKI prebuilts by default
-build --config=download_gki
+# TODO: b/321098228 - Create abi_gki_aarch64_pixelwatch symbol list for SW5100 on AOSP android14-5.15
+#
+# This is a temporary workaround while the symbol list is created
+# and cherrypicked to a release branch. When that is done, this
+# can be uncommented out, and the line to always disable GKI
+# prebuilts by default can be commented out.
+#build --config=download_gki
+
+# TODO: b/306122000 - [Kleaf]  Set EXT_MODULES correctly for DDK modules.
+#
+# This is a temporary workaround while this issue is resolved.
+build --noset_ext_modules
 
 # Placeholders for device specific bazelrc files. Add as many as you need.
 try-import %workspace%/.d1.bazelrc

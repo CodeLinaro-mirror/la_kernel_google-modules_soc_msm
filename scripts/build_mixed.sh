@@ -3,6 +3,8 @@
 #
 # Generate GKI kernel and device kernel binaries
 
+source private/google-modules/soc/msm/scripts/script_utils.sh
+
 # Need to be exported for build.sh usage.
 export LTO=${LTO:-thin}
 export BUILD_CONFIG
@@ -41,27 +43,75 @@ function check_dirty_common() {
   fi
 }
 
-if [[ -z "${DEVICE_KERNEL_BUILD_CONFIG}" ]]; then
-  echo "DEVICE_KERNEL_BUILD_CONFIG must be specified to create a mixed build." >&2
-  exit 1
+if ! $BAZEL_BUILD; then
+  if [[ -z "${DEVICE_KERNEL_BUILD_CONFIG}" ]]; then
+    echo "DEVICE_KERNEL_BUILD_CONFIG must be specified to create a mixed build." >&2
+    exit 1
+  else
+    BUILD_CONFIG="${DEVICE_KERNEL_BUILD_CONFIG}"
+  fi
+
+  if [[ -n "${GKI_BUILD_CONFIG_FRAGMENT}" ]]; then
+    BUILD_KERNEL=1
+  fi
+
+  if [[ "${BUILD_KERNEL}" = 1 ]]; then
+    GKI_BUILD_CONFIG="common/build.config.gki.aarch64"
+  else
+    GKI_PREBUILTS_DIR="$(readlink -m "prebuilts/boot-artifacts/kernel")"
+  fi
+
+  build/build.sh "$@"
+
+
+  if [[ "${BUILD_KERNEL}" != 1 ]]; then
+    check_dirty_common
+  fi
 else
-  BUILD_CONFIG="${DEVICE_KERNEL_BUILD_CONFIG}"
-fi
+  if [[ -z "${DEVICE_BAZELRC_FILE}" ]] || \
+     [[ -z "${DEVICE_BAZEL_BUILD_PARAMETERS}" ]] || \
+     [[ -z "${DEVICE_BAZEL_DIST_TARGET}" ]]; then
+    echo "DEVICE_BAZELRC_FILE, DEVICE_BAZEL_BUILD_PARAMETERS, and DEVICE_BAZEL_DIST_TARGET must all be specified to create a mixed bazel build." >&2
+    exit 1
+  fi
 
-if [[ -n "${GKI_BUILD_CONFIG_FRAGMENT}" ]]; then
-  BUILD_KERNEL=1
-fi
+  if ! [[ -f "${DEVICE_BAZELRC_FILE}" ]]; then
+    echo "${DEVICE_BAZELRC_FILE} must exist to create a mixed bazel build." >&2
+    exit 1
+  fi
 
-if [[ "${BUILD_KERNEL}" = 1 ]]; then
-  GKI_BUILD_CONFIG="common/build.config.gki.aarch64"
-else
-  GKI_PREBUILTS_DIR="$(readlink -m "prebuilts/boot-artifacts/kernel")"
-fi
+  BASE_BAZELRC_FILE="private/google-modules/soc/msm/device.bazelrc"
 
-build/build.sh "$@"
+  if ! [[ -f "${BASE_BAZELRC_FILE}" ]]; then
+    echo "${BASE_BAZELRC_FILE} must exist to create a mixed bazel build." >&2
+    exit 1
+  fi
+
+  USE_GKI=`grep "^build --config=download_gki" $BASE_BAZELRC_FILE`
+  NO_USE_GKI=`grep "^build --config=no_download_gki" $BASE_BAZELRC_FILE`
+  GKI_BUILD_ID=`sed -n 's/.*gki_prebuilts=\([0-9]\+\).*/\1/p' $BASE_BAZELRC_FILE`
+
+  BAZEL_PARAMETERS="--config=stamp --config=fast "
+  # TODO: b/321098228 - Create abi_gki_aarch64_pixelwatch symbol list for SW5100 on AOSP android14-5.15
+  #
+  # This is a temporary workaround to disable symbol trimming while
+  # the ABI gets updated to add symbols that are missing.
+  BAZEL_PARAMETERS+="--notrim --nokmi_symbol_list_strict_mode --nokmi_symbol_list_violations_check "
+  BAZEL_PARAMETERS+="${DEVICE_BAZEL_BUILD_PARAMETERS} "
+
+  if [[ "${BUILD_KERNEL}" == 1 ]] || [[ -n "${NO_USE_GKI}" ]]; then
+    echo "Building with core-kernel generated from common/ source tree"
+    BAZEL_PARAMETERS+="--config=no_download_gki "
+  elif [[ -n "${GKI_BUILD_ID}" ]] && [[ -n "${USE_GKI}" ]]; then
+    echo "Building with GKI prebuilts from ab/$GKI_BUILD_ID - kernel_aarch64"
+  else
+    echo "Please check $BASE_BAZELRC_FILE"
+    echo -e "  1) If BUILD_KERNEL=1 or \"build --config=no_download_gki\" ----> core kernel generated from common/ source tree"
+    echo -e "  2) If \"build --config=download_gki\"                      ----> core-kernel based on GKI prebuilts"
+    exit 1
+  fi
+
+  tools/bazel --bazelrc=${DEVICE_BAZELRC_FILE} run ${BAZEL_PARAMETERS} ${DEVICE_BAZEL_DIST_TARGET} "$@"
+fi
 
 exit_if_error $? "Failed to create mixed build"
-
-if [[ "${BUILD_KERNEL}" != 1 ]]; then
-  check_dirty_common
-fi

@@ -1,0 +1,444 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+"""Utility file for devices that are based on the sw5100 SoC."""
+
+load(
+    "@bazel_skylib//lib:paths.bzl",
+    "paths",
+)
+load(
+    "@bazel_skylib//rules:write_file.bzl",
+    "write_file",
+)
+load(
+    "//build/bazel_common_rules/dist:dist.bzl",
+    "copy_to_dist_dir",
+)
+load(
+    "//build/kernel/kleaf:hermetic_tools.bzl",
+    "hermetic_genrule",
+    "hermetic_toolchain",
+)
+load(
+    "//build/kernel/kleaf:kernel.bzl",
+    "kernel_build",
+    "kernel_build_config",
+    "kernel_images",
+    "kernel_module_group",
+    "kernel_modules_install",
+    "kernel_unstripped_modules_archive",
+    "merged_kernel_uapi_headers",
+)
+load(
+    "//common:modules.bzl",
+    "get_gki_modules_list",
+)
+load(
+    "//private/msm-google:monaco.bzl",
+    "monaco_in_tree_modules",
+)
+
+KERNEL_DIR = "private/msm-google"
+
+SW5100_ADDITIONAL_IN_TREE_MODULES = [
+    # keep sorted
+    "drivers/i2c/i2c-dev.ko",
+]
+
+# These modules are not required on sw5100 devices and
+# are disabled by the arch/arm64/configs/sw5100.fragment.
+SW5100_MODULES_EXCLUDE_LIST = [
+    # keep sorted
+    "drivers/power/supply/qcom/qpnp-smblite-main.ko",
+    "drivers/power/supply/qcom/qti-qbg-main.ko",
+    "drivers/soc/qcom/slate_events_bridge.ko",
+    "drivers/soc/qcom/slate_events_bridge_rpmsg.ko",
+    "drivers/soc/qcom/slate_rsb.ko",
+    "drivers/soc/qcom/slatecom_event.ko",
+    "drivers/soc/qcom/slatecom_interface.ko",
+    "drivers/soc/qcom/slatecom_rpmsg.ko",
+    "drivers/soc/qcom/slatecom_spi.ko",
+    "drivers/soc/qcom/slatersb_rpmsg.ko",
+]
+
+SW5100_COMMON_EXTERNAL_MODULES = [
+]
+
+# TODO: b/323942195 - [Kleaf] Fix system_dlkm dedup_dlkm_modules feature when GKI modules are excluded
+#
+# Use all GKI modules for now. Otherwise, the GKI modules that are
+# generated in the kernel_build() pass will be placed in the vendor_dlkm.img.
+# These modules will not load successfully, since they won't be signed.
+#
+# This list can be trimmed down when support for filtering out GKI modules
+# is implemented properly.
+SW5100_COMMON_GKI_MODULES = get_gki_modules_list("arm64")
+
+def _extracted_system_dlkm(ctx):
+    hermetic_tools = hermetic_toolchain.get(ctx)
+
+    inputs = []
+
+    system_dlkm_archive = None
+    for f in ctx.files.images:
+        if f.basename == "system_dlkm_staging_archive.tar.gz":
+            inputs.append(f)
+            system_dlkm_archive = f
+            break
+
+    outs = []
+    for m in ctx.attr.gki_modules:
+        outs.append(ctx.actions.declare_file(m))
+    common_outs = outs[0].dirname
+
+    intermediates_dir = paths.join(
+        ctx.bin_dir.path,
+        paths.dirname(ctx.build_file_path),
+        ctx.attr.name + "_intermediates",
+    )
+
+    command = hermetic_tools.setup
+    command += """
+        # Extract GKI modules
+        mkdir -p {intermediates_dir}
+
+        tar xf {system_dlkm_archive} -C {intermediates_dir}
+        find {intermediates_dir} -name '*.ko' -exec cp -t {common_outs} {{}} \\+
+
+        # Verify the outputs. We don't care if there are more modules extracted
+        # than used. For example, we don't use zram.ko.
+        all_modules=({all_modules})
+        for m in "${{all_modules[@]}}"; do
+            if ! [[ -f "{common_outs}/${{m}}" ]]; then
+                echo "${{m}} is missing from $(basename {system_dlkm_archive})" >&2
+                exit 1
+            fi
+        done
+    """.format(
+        all_modules = " ".join([m.basename for m in outs]),
+        common_outs = common_outs,
+        system_dlkm_archive = system_dlkm_archive.path,
+        intermediates_dir = intermediates_dir,
+    )
+
+    ctx.actions.run_shell(
+        mnemonic = "ExtractedSystemDlkm",
+        inputs = inputs,
+        outputs = outs,
+        tools = hermetic_tools.deps,
+        progress_message = "Extracting GKI modules",
+        command = command,
+    )
+
+    return [DefaultInfo(files = depset(outs))]
+
+extracted_system_dlkm = rule(
+    doc = """Extracts the system_dlkm archive so that they can be copied to the dist_dir""",
+    implementation = _extracted_system_dlkm,
+    attrs = {
+        "images": attr.label(
+            doc = "The kernel_images target that contains the system_dlkm archive.",
+            allow_files = True,
+            mandatory = True,
+        ),
+        "gki_modules": attr.string_list(
+            doc = "A list of GKI modules",
+            allow_empty = False,
+            mandatory = True,
+        ),
+    },
+    toolchains = [hermetic_toolchain.type],
+)
+
+def _get_sw5100_in_tree_modules():
+    sw5100_modules = []
+
+    for mod in monaco_in_tree_modules:
+        if mod not in SW5100_MODULES_EXCLUDE_LIST:
+            sw5100_modules.append(mod)
+
+    sw5100_modules.extend(SW5100_ADDITIONAL_IN_TREE_MODULES)
+
+    return sw5100_modules
+
+def define_sw5100_pixel_watch(
+        name,
+        device_build_config,
+        device_defconfig_fragment,
+        device_external_modules,
+        device_gki_modules,
+        device_tree_sources,
+        device_vendor_kernel_boot_modules,
+        device_vendor_kernel_boot_recovery_modules,
+        device_vendor_dlkm_blocklist,
+        dtb_overlays,
+        dtbs,
+        dtstree_target):
+    """Generates the rules to build kernel artifacts for sw5100 based devices.
+
+    This macro generates the rules to compile the kernel, kernel modules,
+    devicetree blob, devicetree overlays, and kernel images (e.g. boot.img,
+    dtbo.img, vendor_kernel_boot.img, etc).
+
+    The macro also generates the rules to merge the UAPI headers from the GKI
+    kernel under common/, the private/msm-google tree and the kernel modules,
+    and outputs them as a compressed tarball.
+
+    Finally, the macro also generates the rules to collect all of the
+    unstripped kernel modules for debugging purposes in a compressed
+    tarball.
+
+    Args:
+        name: The name of the device.
+
+        device_build_config: The device-specific build config file.
+
+        device_defconfig_fragment: A device-specific GKI defconfig fragment file.
+
+        device_external_modules: A list containing the device-specific external
+            modules.
+
+        device_gki_modules: A device-specific list of GKI modules that is needed
+            for the device. This list is concatenated with the SW5100_COMMON_GKI_MODULES
+            list.
+
+        device_tree_sources: A label that refers to all of the sources needed
+            to compile the devicetree blob and overlays.
+
+        device_vendor_kernel_boot_modules: A file containing the list of
+            device-specific kernel modules that should be loaded during first
+            stage init. This file is concatenated with the following file:
+
+            `vendor_kernel_boot_modules.monaco`
+            `vendor_kernel_boot_modules.sw5100`
+
+        device_vendor_kernel_boot_recovery_modules: A file containing the list of
+            device-specific kernel modules that should be loaded during first
+            stage init when booting into recovery mode. This list is concatenated
+            with the following file:
+
+            `vendor_kernel_boot_modules.monaco`
+            `vendor_kernel_boot_modules.sw5100`
+            `device_vendor_kernel_boot_modules`
+            `vendor_kernel_boot_recovery_modules.sw5100`
+
+        device_vendor_dlkm_blocklist: A file containing the list of modules
+            that should be blocked from being loaded automatically during second
+            stage init.
+
+        dtb_overlays: A list of the names of the overlays. The names should
+            be relative to the base directory of the devicetree source for the
+            device.
+
+        dtbs: A list of the base dtbs for the device. The names should be
+            relative to the base directory of the devicetree source for the device.
+
+        dtstree_target: A label referring to the `kernel_dtstree()` target
+            for the device-specific devicetree.
+    """
+
+    device_name = name
+    ext_mods = SW5100_COMMON_EXTERNAL_MODULES + device_external_modules
+    gki_mods = SW5100_COMMON_GKI_MODULES + device_gki_modules
+
+    kernel_build_config(
+        name = "build.config.sw5100_{}.generated".format(device_name),
+        srcs = [
+            # do not sort
+            "//private/google-modules/soc/msm:build.config.sw5100_bazel",
+            "//{}:build.config.common".format(KERNEL_DIR),
+            "//{}:build.config.aarch64".format(KERNEL_DIR),
+            device_build_config,
+        ],
+    )
+
+    kernel_build(
+        name = "sw5100_{}".format(device_name),
+        base_kernel = "//common:kernel_aarch64_download_or_build",
+        build_config = ":build.config.sw5100_{}.generated".format(device_name),
+        collect_unstripped_modules = True,
+        defconfig_fragments = [
+            "//private/google-modules/soc/msm:sw5100_defconfig_fragments",
+            device_defconfig_fragment,
+        ],
+        dtstree = dtstree_target,
+        kconfig_ext = "//private/google-modules/soc/msm:sw5100_kconfig_ext",
+        make_goals = [
+            "modules",
+            "dtbs",
+        ],
+        module_outs = _get_sw5100_in_tree_modules(),
+        module_implicit_outs = get_gki_modules_list("arm64"),
+        outs = dtbs + dtb_overlays,
+        srcs = [
+            "//{}:kernel_aarch64_sources".format(KERNEL_DIR),
+            "//private/msm-google/drivers/power/supply/qcom:qcom_battery_modules.kconfig",
+            "//private/google-modules/soc/msm:sw5100_sources",
+            device_defconfig_fragment,
+            device_tree_sources,
+            device_vendor_kernel_boot_modules,
+            device_vendor_kernel_boot_recovery_modules,
+            device_vendor_dlkm_blocklist,
+        ],
+        strip_modules = True,
+    )
+
+    kernel_module_group(
+        name = "sw5100_{}_ext_modules".format(device_name),
+        srcs = ext_mods,
+    )
+
+    kernel_modules_install(
+        name = "sw5100_{}_modules_install".format(device_name),
+        kernel_build = "//private/google-modules/soc/msm:msm_kernel_build",
+        kernel_modules = [":sw5100_{}_ext_modules".format(device_name)],
+    )
+
+    kernel_unstripped_modules_archive(
+        name = "sw5100_{}_unstripped_modules_archive".format(device_name),
+        kernel_build = ":sw5100_{}".format(device_name),
+        kernel_modules = [":sw5100_{}_ext_modules".format(device_name)],
+    )
+
+    merged_kernel_uapi_headers(
+        name = "sw5100_{}_merged_uapi_headers".format(device_name),
+        kernel_build = ":sw5100_{}".format(device_name),
+        kernel_modules = [":sw5100_{}_ext_modules".format(device_name)],
+    )
+
+    hermetic_genrule(
+        name = "vendor_kernel_boot_modules.sw5100_{}-cat".format(device_name),
+        srcs = [
+            "//private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco",
+            "//private/google-modules/soc/msm:vendor_kernel_boot_modules.sw5100",
+            device_vendor_kernel_boot_modules,
+        ],
+        cmd = """
+            cat $(location //private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco) \\
+                $(location //private/google-modules/soc/msm:vendor_kernel_boot_modules.sw5100) \\
+                $(location {}) \\
+                > $@
+        """.format(device_vendor_kernel_boot_modules),
+        outs = [
+            "vendor_kernel_boot_modules.concat",
+        ],
+    )
+
+    hermetic_genrule(
+        name = "vendor_kernel_boot_charger_modules.sw5100_{}-cat".format(device_name),
+        srcs = [
+            "//private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco",
+            "//private/google-modules/soc/msm:vendor_kernel_boot_modules.sw5100",
+            device_vendor_kernel_boot_modules,
+            "//private/google-modules/soc/msm:vendor_kernel_boot_charger_modules.sw5100",
+        ],
+        cmd = """
+            cat $(location //private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco) \\
+                $(location //private/google-modules/soc/msm:vendor_kernel_boot_modules.sw5100) \\
+                $(location {}) \\
+                $(location //private/google-modules/soc/msm:vendor_kernel_boot_charger_modules.sw5100) \\
+                > $@
+        """.format(device_vendor_kernel_boot_modules),
+        outs = [
+            "vendor_kernel_boot_charger_modules.concat",
+        ],
+    )
+
+    hermetic_genrule(
+        name = "vendor_kernel_boot_recovery_modules.sw5100_{}-cat".format(device_name),
+        srcs = [
+            "//private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco",
+            "//private/google-modules/soc/msm:vendor_kernel_boot_modules.sw5100",
+            device_vendor_kernel_boot_modules,
+            "//private/google-modules/soc/msm:vendor_kernel_boot_recovery_modules.sw5100",
+            device_vendor_kernel_boot_recovery_modules,
+        ],
+        cmd = """
+            cat $(location //private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco) \\
+                $(location //private/google-modules/soc/msm:vendor_kernel_boot_modules.sw5100) \\
+                $(location {}) \\
+                $(location //private/google-modules/soc/msm:vendor_kernel_boot_recovery_modules.sw5100) \\
+                $(location {}) \\
+                > $@
+        """.format(device_vendor_kernel_boot_modules, device_vendor_kernel_boot_recovery_modules),
+        outs = [
+            "vendor_kernel_boot_recovery_modules.concat",
+        ],
+    )
+
+    write_file(
+        name = "system_dlkm_modules_list.sw5100_{}-cat".format(device_name),
+        out = "system_dlkm_modules_list.concat",
+        content = gki_mods,
+    )
+
+    hermetic_genrule(
+        name = "vendor_dlkm_blocklist.sw5100_{}-cat".format(device_name),
+        srcs = [
+            "//private/google-modules/soc/msm:vendor_dlkm.blocklist.monaco",
+            device_vendor_dlkm_blocklist,
+        ],
+        cmd = """
+            cat $(location //private/google-modules/soc/msm:vendor_dlkm.blocklist.monaco) \\
+                $(location {}) \\
+                > $@
+        """.format(device_vendor_dlkm_blocklist),
+        outs = [
+            "vendor_dlkm_blocklist.concat",
+        ],
+    )
+
+    kernel_images(
+        name = "sw5100_{}_images".format(device_name),
+        base_kernel_images = "//common:kernel_aarch64_images_download_or_build",
+        build_boot = False,
+        build_dtbo = True,
+        build_initramfs = True,
+        build_system_dlkm = True,
+        build_vendor_dlkm = True,
+        build_vendor_kernel_boot = True,
+        dedup_dlkm_modules = True,
+        deps = [
+            "//prebuilts/boot-artifacts/selinux:file_contexts",
+            "//prebuilts/boot-artifacts/selinux:system_file_contexts",
+        ],
+        dtbo_srcs = [":sw5100_{}/".format(device_name) + file for file in dtb_overlays],
+        kernel_build = ":sw5100_{}".format(device_name),
+        kernel_modules_install = ":sw5100_{}_modules_install".format(device_name),
+        modules_list = ":vendor_kernel_boot_modules.sw5100_{}-cat".format(device_name),
+        modules_charger_list = ":vendor_kernel_boot_charger_modules.sw5100_{}-cat".format(device_name),
+        modules_recovery_list = ":vendor_kernel_boot_recovery_modules.sw5100_{}-cat".format(device_name),
+        system_dlkm_modules_list = ":system_dlkm_modules_list.sw5100_{}-cat".format(device_name),
+        system_dlkm_props = "//private/google-modules/soc/msm:system_dlkm.props.sw5100",
+        vendor_dlkm_modules_blocklist = ":vendor_dlkm_blocklist.sw5100_{}-cat".format(device_name),
+        vendor_dlkm_modules_list = "//private/google-modules/soc/msm:vendor_dlkm_modules.sw5100",
+        vendor_dlkm_props = "//private/google-modules/soc/msm:vendor_dlkm.props.sw5100",
+    )
+
+    device_dist_targets = [
+        ":sw5100_{}".format(device_name),
+        ":sw5100_{}_unstripped_modules_archive".format(device_name),
+        ":sw5100_{}_merged_uapi_headers".format(device_name),
+        ":sw5100_{}_modules_install".format(device_name),
+        ":sw5100_{}_images".format(device_name),
+        "//common:kernel_aarch64_download_or_build",
+        "//common:kernel_aarch64_headers_download_or_build",
+        "//common:kernel_aarch64_gki_artifacts_download_or_build",
+    ]
+
+    if len(gki_mods) > 0:
+        extracted_system_dlkm(
+            name = "sw5100_{}_extracted_system_dlkm".format(device_name),
+            gki_modules = [paths.basename(m) for m in gki_mods],
+            images = "//common:kernel_aarch64_images_download_or_build",
+        )
+
+        device_dist_targets.append("sw5100_{}_extracted_system_dlkm".format(device_name))
+
+    copy_to_dist_dir(
+        name = "sw5100_{}_dist".format(device_name),
+        data = device_dist_targets,
+        dist_dir = "out/{}/dist".format(device_name),
+        flat = True,
+        log = "info",
+    )
