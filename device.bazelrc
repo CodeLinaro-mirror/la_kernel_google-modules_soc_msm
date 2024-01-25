@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Copyright (C) 2024 Google LLC
+
+build:pixel_debug_common --notrim
+build:pixel_debug_common --nokmi_symbol_list_strict_mode
+build:pixel_debug_common --nokmi_symbol_list_violations_check
+build:pixel_debug_common --config=no_download_gki
+
+build:download_gki --use_prebuilt_gki
+build:download_gki --use_signed_prebuilts
+build:download_gki --action_env=KLEAF_DOWNLOAD_BUILD_NUMBER_MAP="gki_prebuilts=11133507"
+build:no_download_gki --use_prebuilt_gki=false
+
+# disable GKI prebuilts by default
+#build --config=no_download_gki
+
+# enable GKI prebuilts by default
+build --config=download_gki
+
+# Placeholders for device specific bazelrc files. Add as many as you need.
+try-import %workspace%/.d1.bazelrc
+try-import %workspace%/.d2.bazelrc
+try-import %workspace%/.d3.bazelrc
+try-import %workspace%/.d4.bazelrc
+try-import %workspace%/.d5.bazelrc
