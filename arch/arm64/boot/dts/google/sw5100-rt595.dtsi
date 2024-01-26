@@ -81,6 +81,8 @@
 
 		google,chg-battery-capacity = <306>;
 
+		google,chg-cc-ua-resolution = <25000>;
+
 		/* charge table */
 		google,chg-temp-limits = <0 100 415 450>;
 		google,chg-cv-limits = <4450000>;
