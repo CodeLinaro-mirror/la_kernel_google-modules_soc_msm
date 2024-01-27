@@ -62,6 +62,28 @@ SW5100_MODULES_EXCLUDE_LIST = [
 ]
 
 SW5100_COMMON_EXTERNAL_MODULES = [
+    "//private/msm-google/drivers/power/supply/qcom:qcom_battery_modules",
+    "//private/msm-google-modules/audio:monaco_gki_modules",
+    "//private/msm-google-modules/dataipa:monaco_gki_modules",
+    "//private/msm-google-modules/datarmnet:monaco_gki_modules",
+    "//private/msm-google-modules/datarmnet-ext/wlan:monaco_gki_wlan",
+    "//private/msm-google-modules/datarmnet-ext/mem:monaco_gki_rmnet_mem",
+    "//private/msm-google-modules/display:monaco_gki_display_drivers",
+    "//private/msm-google-modules/graphics:monaco_gki_msm_kgsl",
+    "//private/msm-google-modules/mm/hw_fence:monaco_gki_msm_hw_fence",
+    "//private/msm-google-modules/mm/msm_ext_display:monaco_gki_msm_ext_display",
+    "//private/msm-google-modules/mm/sync_fence:monaco_gki_sync_fence",
+    "//private/msm-google-modules/securemsm:monaco_gki_modules",
+    "//private/msm-google-modules/video:monaco_gki_video_driver_modules",
+    "//private/google-modules/bms",
+    "//private/google-modules/bms/misc:bms-misc",
+    "//private/google-modules/modem/modemsmem",
+    "//private/google-modules/nanohub",
+    "//private/google-modules/nfc/nxp/snxxx:nfc_modules",
+    "//private/google-modules/soc/msm/usb_shim",
+    "//private/google-modules/soc/msm/debug_kinfo",
+    "//private/google-modules/soc/msm/restart_debug",
+    "//private/google-modules/sound/mcu_mic_codec",
 ]
 
 # TODO: b/323942195 - [Kleaf] Fix system_dlkm dedup_dlkm_modules feature when GKI modules are excluded

@@ -29,6 +29,14 @@ build --config=no_download_gki
 # This is a temporary workaround while this issue is resolved.
 build --noset_ext_modules
 
+# This is required for the graphics external module, since it refers to
+# internal headers (e.g. header files under drivers/)
+#
+# TODO: This should be removed eventually, as modules should only be referring
+# to public headers. References to internal headers may suggest that those
+# headers should be made public, instead of internal.
+build --allow_ddk_unsafe_headers
+
 # Placeholders for device specific bazelrc files. Add as many as you need.
 try-import %workspace%/.d1.bazelrc
 try-import %workspace%/.d2.bazelrc
