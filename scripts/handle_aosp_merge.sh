@@ -24,6 +24,11 @@ KERNEL_MANIFEST=${KERNEL_MANIFEST:-"android13-msm-pixelwatch-5.15"}
 # Whether or not to push commits to gerrit
 PUSH=${PUSH:-0}
 
+# The branch to push prebuilts updates to. The android13-msm-pixelwatch-5.15
+# branch is used for both the android 13 and android 14 manifests, so
+# let it default to android13-msm-pixelwatch-5.15.
+PREBUILTS_BRANCH=${PREBUILTS_BRANCH:-"android13-msm-pixelwatch-5.15"}
+
 # Gerrit Topic e.g.:
 # WK10_AOSP_MERGE_android13-msm-pixelwatch-5.15_AND_android13-5.15
 TOPIC=${TOPIC:-WK`date +%U`_AOSP_MERGE_${KERNEL_MANIFEST}_AND_${AOSP_BRANCH}}
@@ -39,8 +44,9 @@ KERNEL_PATCHLEVEL=""
 KERNEL_SUBLEVEL=""
 AOSP_COMMIT_INFO=""
 
-MANIFEST_DIR=".repo/manifests"
-PREBUILTS_DIR="prebuilts/boot-artifacts"
+readonly MANIFEST_DIR=".repo/manifests"
+readonly DEVICE_BAZELRC_DIR="private/google-modules/soc/msm"
+readonly PREBUILTS_DIR=$($BAZEL_BUILD && echo "${DEVICE_BAZELRC_DIR}" || echo "prebuilts/boot-artifacts")
 
 #-----------------------------------------------------------------------
 # Reset color
@@ -238,26 +244,42 @@ function merge_aosp_to_device_kernel() {
 }
 
 function update_gki_prebuilts() {
-  local download_script_args="-b ${BOOT_IMAGE_BUILDID} "
-  local merge_msg
+  if $BAZEL_BUILD; then
+    local current_build_id
+    local merge_msg=$(printf "Update the GKI prebuilt build ID to ab/${BOOT_IMAGE_BUILDID}\n\nUse GKI prebuilt binaries from ab/${BOOT_IMAGE_BUILDID}\n\nBug: ${MERGE_BUG}")
 
-  echo -e "\n${Yellow}Downloading GKI prebuilts ${BOOT_IMAGE_BUILDID} with SHA ${REV_NEW_AOSP} ...${Color_Off}"
+    echo -e "\n${Yellow}Updating GKI prebuilts ID to ab/${BOOT_IMAGE_BUILDID} in top-level device.bazelrc file ...${Color_Off}"
 
-  if [[ "${USE_UNSIGNED_USER_IMG}" = "1" ]]; then
-    download_script_args+="-u "
+    pushd ${CUR_DIR}/${PREBUILTS_DIR} > /dev/null
+
+    current_build_id=$(grep -e "gki_prebuilts=[0-9]*" device.bazelrc | grep -oe "[0-9]*")
+
+    sed -i "s/${current_build_id}/${BOOT_IMAGE_BUILDID}/" device.bazelrc
+
+    git add device.bazelrc
+    git commit --quiet -s -m "${merge_msg}"
+  else
+    local download_script_args="-b ${BOOT_IMAGE_BUILDID} "
+    local merge_msg
+
+    echo -e "\n${Yellow}Downloading GKI prebuilts ${BOOT_IMAGE_BUILDID} with SHA ${REV_NEW_AOSP} ...${Color_Off}"
+
+    if [[ "${USE_UNSIGNED_USER_IMG}" = "1" ]]; then
+      download_script_args+="-u "
+    fi
+
+    ${SCRIPTS_DIR}/download_gki.sh ${download_script_args}
+    exit_if_error $? "Unable to download GKI binaries"
+
+    pushd ${CUR_DIR}/${PREBUILTS_DIR} > /dev/null
+
+    merge_msg=$(git log --pretty='%B' -1 | sed "s/Change-Id/Bug: ${MERGE_BUG}\nChange-Id/")
+    git commit --amend --quiet -s --no-edit -m "${merge_msg}"
   fi
 
-  ${SCRIPTS_DIR}/download_gki.sh ${download_script_args}
-  exit_if_error $? "Unable to download GKI binaries"
-
-  pushd ${CUR_DIR}/${PREBUILTS_DIR} > /dev/null
-
-  merge_msg=$(git log --pretty='%B' -1 | sed "s/Change-Id/Bug: ${MERGE_BUG}\nChange-Id/")
-  git commit --amend --quiet -s --no-edit -m "${merge_msg}"
-
   if [[ $PUSH -eq 1 ]]; then
-    echo -e "\n${Yellow}Pushing updates to GKI prebuilts dir${Color_Off}"
-    git push partner HEAD:refs/for/${BRANCH_DEVICE_KERNEL} -o topic=${TOPIC}
+    echo -e "\n${Yellow}Pushing updates to GKI prebuilts${Color_Off}"
+    git push partner HEAD:refs/for/${PREBUILTS_BRANCH} -o topic=${TOPIC}
   fi
 
   popd > /dev/null
@@ -274,17 +296,17 @@ function log_push_disabled_notice() {
 
     # Manifest update
     cd ${MANIFEST_DIR}
-    git push origin ${KERNEL_MANIFEST}
+    git push origin HEAD:refs/for/${KERNEL_MANIFEST}
     cd ..
 
     # Device kernel update
     cd ${DEVICE_KERNEL_DIR}
-    git push partner ${KERNEL_MANIFEST}
+    git push partner HEAD:refs/for/${BRANCH_DEVICE_KERNEL}
     cd ..
 
     # GKI prebuilts update
     cd ${PREBUILTS_DIR}
-    git push partner ${KERNEL_MANIFEST}
+    git push partner HEAD:refs/for/${PREBUILTS_BRANCH}
     cd ..
 EOF
 }
