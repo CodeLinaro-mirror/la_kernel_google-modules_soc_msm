@@ -4,11 +4,13 @@
 # Update the general symbol list and prepare a suitable commit
 # message for AOSP submission.
 
+source private/google-modules/soc/msm/scripts/script_utils.sh
+
 GKI_KERNEL_DIR="common"
 GKI_KERNEL_REMOTE="aosp"
 GKI_KERNEL_BRANCH=$(. ${GKI_KERNEL_DIR}/build.config.constants && echo ${BRANCH})
 DEVICE_KERNEL_DIR="private/msm-google"
-SYMBOL_LIST="android/abi_gki_aarch64_general"
+SYMBOL_LIST=$($BAZEL_BUILD && echo "android/abi_gki_aarch64_pixel_watch" || echo "android/abi_gki_aarch64_general")
 OUT_DIR="out/${GKI_KERNEL_BRANCH}"
 DIST_DIR=${OUT_DIR}/dist
 VMLINUX_TMP=${OUT_DIR}/private/vmlinux
@@ -98,7 +100,17 @@ EOF
 }
 
 function update_aosp_symlist() {
-  extract_device_symbols 1 "${GKI_KERNEL_DIR}/${SYMBOL_LIST}"
+  if $BAZEL_BUILD; then
+    local bazel_parameters="--bazelrc=private/devices/google/${DEVICE_NAME}/device.bazelrc"
+    local config_parameters="--config=fast --config=${DEVICE_NAME}"
+    local build_target="//private/devices/google/${DEVICE_NAME}:sw5100_${DEVICE_NAME}_abi_update_symbol_list"
+
+    tools/bazel ${bazel_parameters} run ${config_parameters} ${build_target}
+  else
+    build_kernel_binaries "$@"
+    extract_device_symbols 1 "${GKI_KERNEL_DIR}/${SYMBOL_LIST}"
+  fi
+
   echo "========================================================"
   echo " The symbol list has been updated locally in ${GKI_KERNEL_DIR}/."
   echo " Compiling with BUILD_KERNEL=1 is now required until"
@@ -179,6 +191,7 @@ function read_args() {
         if ! [[ -f "${DEVICE_KERNEL_BUILD_CONFIG}" ]]; then
           exit_if_error 1 "${device_name} not supported; ${DEVICE_KERNEL_BUILD_CONFIG} not found"
         fi
+        readonly DEVICE_NAME="${device_name}"
         shift
         ;;
       -h|--help)
@@ -209,8 +222,6 @@ set -- "${ARGS[@]}"
 
 # Verify the aosp tree is in a good state before compiling anything
 verify_aosp_tree
-
-build_kernel_binaries "$@"
 
 update_aosp_symlist
 

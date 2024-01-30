@@ -21,6 +21,7 @@ load(
 )
 load(
     "//build/kernel/kleaf:kernel.bzl",
+    "kernel_abi",
     "kernel_build",
     "kernel_build_config",
     "kernel_images",
@@ -285,6 +286,12 @@ def define_sw5100_pixel_watch(
         ],
         dtstree = dtstree_target,
         kconfig_ext = "//private/google-modules/soc/msm:sw5100_kconfig_ext",
+        # TODO: b/321098228 - Create abi_gki_aarch64_pixelwatch symbol list for SW5100 on AOSP android14-5.15
+        #
+        # This can be uncommented once the symbol list is available on the GKI
+        # release branch that is in use. Otherwise, the build will fail because
+        # the symbol list cannot be found.
+        # kmi_symbol_list = "//common:android/abi_gki_aarch64_pixel_watch",
         make_goals = [
             "modules",
             "dtbs",
@@ -456,6 +463,14 @@ def define_sw5100_pixel_watch(
         )
 
         device_dist_targets.append("sw5100_{}_extracted_system_dlkm".format(device_name))
+
+    kernel_abi(
+        name = "sw5100_{}_abi".format(device_name),
+        kernel_build = ":sw5100_{}".format(device_name),
+        kernel_modules = [":sw5100_{}_ext_modules".format(device_name)],
+        kmi_symbol_list_add_only = True,
+        module_grouping = False,
+    )
 
     copy_to_dist_dir(
         name = "sw5100_{}_dist".format(device_name),
