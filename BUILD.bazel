@@ -56,6 +56,14 @@ filegroup(
     ],
 )
 
+filegroup(
+    name = "kasan_sw_tags_kcov_fragments",
+    srcs = [
+        "arch/arm64/configs/kasan_sw_tags.fragment",
+        "arch/arm64/configs/kcov.fragment",
+    ],
+)
+
 label_flag(
     name = "msm_kernel_build",
     build_setting_default = ":msm_undefined",

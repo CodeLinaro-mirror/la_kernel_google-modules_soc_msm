@@ -37,6 +37,8 @@ build --noset_ext_modules
 # headers should be made public, instead of internal.
 build --allow_ddk_unsafe_headers
 
+build:kasan_sw_tags_kcov --config=pixel_debug_common --defconfig_fragment=//private/google-modules/soc/msm:kasan_sw_tags_kcov_fragments
+
 # Placeholders for device specific bazelrc files. Add as many as you need.
 try-import %workspace%/.d1.bazelrc
 try-import %workspace%/.d2.bazelrc
