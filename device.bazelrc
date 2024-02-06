@@ -7,7 +7,7 @@ build:disable_symbol_trimming --nokmi_symbol_list_strict_mode
 build:disable_symbol_trimming --nokmi_symbol_list_violations_check
 build:disable_symbol_trimming --config=no_download_gki
 
-build:pixel_debug_common --config=disable_symbol_triming
+build:pixel_debug_common --config=disable_symbol_trimming
 
 build:download_gki --use_prebuilt_gki
 build:download_gki --use_signed_prebuilts
