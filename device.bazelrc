@@ -24,11 +24,6 @@ build --config=no_download_gki
 # prebuilts by default can be commented out.
 #build --config=download_gki
 
-# TODO: b/306122000 - [Kleaf]  Set EXT_MODULES correctly for DDK modules.
-#
-# This is a temporary workaround while this issue is resolved.
-build --noset_ext_modules
-
 # This is required for the graphics external module, since it refers to
 # internal headers (e.g. header files under drivers/)
 #
