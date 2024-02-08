@@ -13,16 +13,9 @@ build:download_gki --action_env=KLEAF_DOWNLOAD_BUILD_NUMBER_MAP="gki_prebuilts=1
 build:no_download_gki --use_prebuilt_gki=false
 
 # disable GKI prebuilts by default
-build --config=no_download_gki
+#build --config=no_download_gki
 
-# enable GKI prebuilts by default
-# TODO: b/321098228 - Create abi_gki_aarch64_pixelwatch symbol list for SW5100 on AOSP android14-5.15
-#
-# This is a temporary workaround while the symbol list is created
-# and cherrypicked to a release branch. When that is done, this
-# can be uncommented out, and the line to always disable GKI
-# prebuilts by default can be commented out.
-#build --config=download_gki
+build --config=download_gki
 
 # This is required for the graphics external module, since it refers to
 # internal headers (e.g. header files under drivers/)

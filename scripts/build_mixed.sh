@@ -86,11 +86,6 @@ else
   GKI_BUILD_ID=`sed -n 's/.*gki_prebuilts=\([0-9]\+\).*/\1/p' $BASE_BAZELRC_FILE`
 
   BAZEL_PARAMETERS="--config=stamp --config=fast "
-  # TODO: b/321098228 - Create abi_gki_aarch64_pixelwatch symbol list for SW5100 on AOSP android14-5.15
-  #
-  # This is a temporary workaround to disable symbol trimming while
-  # the ABI gets updated to add symbols that are missing.
-  BAZEL_PARAMETERS+="--notrim --nokmi_symbol_list_strict_mode --nokmi_symbol_list_violations_check "
   BAZEL_PARAMETERS+="${DEVICE_BAZEL_BUILD_PARAMETERS} "
 
   if [[ "${BUILD_KERNEL}" == 1 ]] || [[ -n "${NO_USE_GKI}" ]]; then
