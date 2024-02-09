@@ -278,13 +278,55 @@ def define_sw5100_pixel_watch(
         ],
     )
 
+    # Create a copy of the monaco_gki.fragment file and find out which
+    # defconfig options will be overridden by sw5100.fragment. Then,
+    # insert "# nocheck: ..." lines into each of those lines, and
+    # use the copy when combining the defconfig fragments together.
+    #
+    # This achieves the following:
+    #
+    # 1. The build tools will ignore checking to see if a config
+    # is ultimately set as expected. This is desirable since the
+    # state of the config matters on the order in which the defconfig
+    # fragments are applied.
+    #
+    # 2. The original monaco_gki.fragment file does not need to be
+    # modified.
+    hermetic_genrule(
+        name = "monaco_gki_fragment_generated",
+        srcs = [
+            "//private/google-modules/soc/msm:monaco_gki_fragment",
+            "//private/google-modules/soc/msm:sw5100_gki_fragment",
+        ],
+        cmd = """
+              cp $(location //private/google-modules/soc/msm:monaco_gki_fragment) $@
+
+              config_set="s/^(CONFIG_\\w*)=.*/\\1/p"
+              config_not_set="s/^# (CONFIG_\\w*) is not set$$/\\1/p"
+              configs=$$(sed -n -E -e "$${config_set}" -e "$${config_not_set}" $@)
+
+              for config in $${configs}; do
+                if grep -q $${config} -- $(location //private/google-modules/soc/msm:sw5100_gki_fragment); then
+                  new_config_set="s/(^$${config}=.*)/\\1 # nocheck: Overridden by sw5100.fragment/"
+                  new_config_not_set="s/(^# "$${config}" is not set$$)/\\1 # nocheck: Overridden by sw5100.fragment/"
+                  sed -E -i -e "$${new_config_set}" -e "$${new_config_not_set}" $@
+                fi
+              done
+        """,
+        outs = [
+            "monaco_gki.fragment.generated",
+        ],
+    )
+
     kernel_build(
         name = "sw5100_{}".format(device_name),
         base_kernel = "//common:kernel_aarch64_download_or_build",
         build_config = ":build.config.sw5100_{}.generated".format(device_name),
         collect_unstripped_modules = True,
         defconfig_fragments = [
-            "//private/google-modules/soc/msm:sw5100_defconfig_fragments",
+            # do not sort
+            ":monaco_gki_fragment_generated",
+            "//private/google-modules/soc/msm:sw5100_gki_fragment",
             device_defconfig_fragment,
         ],
         dtstree = dtstree_target,

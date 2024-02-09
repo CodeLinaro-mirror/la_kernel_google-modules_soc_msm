@@ -1,10 +1,18 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 filegroup(
-    name = "sw5100_defconfig_fragments",
+    name = "monaco_gki_fragment",
     srcs = [
-        # do not sort
         "arch/arm64/configs/monaco_gki.fragment",
+    ],
+    visibility = [
+        "//private/devices/google:__subpackages__",
+    ],
+)
+
+filegroup(
+    name = "sw5100_gki_fragment",
+    srcs = [
         "arch/arm64/configs/sw5100.fragment",
     ],
     visibility = [
