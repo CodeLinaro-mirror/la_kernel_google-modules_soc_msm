@@ -4,7 +4,6 @@ CONFIG_I2C_CHARDEV=m
 CONFIG_QCOM_RAMDUMP=m
 CONFIG_REGMAP_QTI_DEBUGFS_ALLOW_WRITE=y # nocheck: Config option has not been added yet.
 
-# CONFIG_QCOM_POWER_SUPPLY is not set
 # CONFIG_QPNP_SMBLITE is not set
 # CONFIG_QTI_QBG is not set
 # CONFIG_MSM_SEB is not set

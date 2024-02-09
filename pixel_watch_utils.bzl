@@ -299,6 +299,7 @@ def define_sw5100_pixel_watch(
         srcs = [
             "//{}:kernel_aarch64_sources".format(KERNEL_DIR),
             "//private/msm-google/drivers/power/supply/qcom:qcom_battery_modules.kconfig",
+            "//private/msm-google/drivers/power/supply/qcom:qcom_battery_modules.makefile",
             "//private/google-modules/soc/msm:sw5100_sources",
             device_defconfig_fragment,
             device_tree_sources,
