@@ -68,15 +68,9 @@ if ! $BAZEL_BUILD; then
     check_dirty_common
   fi
 else
-  if [[ -z "${DEVICE_BAZELRC_FILE}" ]] || \
-     [[ -z "${DEVICE_BAZEL_BUILD_PARAMETERS}" ]] || \
+  if [[ -z "${DEVICE_BAZEL_BUILD_PARAMETERS}" ]] || \
      [[ -z "${DEVICE_BAZEL_DIST_TARGET}" ]]; then
-    echo "DEVICE_BAZELRC_FILE, DEVICE_BAZEL_BUILD_PARAMETERS, and DEVICE_BAZEL_DIST_TARGET must all be specified to create a mixed bazel build." >&2
-    exit 1
-  fi
-
-  if ! [[ -f "${DEVICE_BAZELRC_FILE}" ]]; then
-    echo "${DEVICE_BAZELRC_FILE} must exist to create a mixed bazel build." >&2
+    echo "DEVICE_BAZEL_BUILD_PARAMETERS, and DEVICE_BAZEL_DIST_TARGET must all be specified to create a mixed bazel build." >&2
     exit 1
   fi
 
@@ -111,7 +105,7 @@ else
     exit 1
   fi
 
-  tools/bazel --bazelrc=${DEVICE_BAZELRC_FILE} run ${BAZEL_PARAMETERS} ${DEVICE_BAZEL_DIST_TARGET} "$@"
+  tools/bazel run ${BAZEL_PARAMETERS} ${DEVICE_BAZEL_DIST_TARGET} "$@"
 fi
 
 exit_if_error $? "Failed to create mixed build"

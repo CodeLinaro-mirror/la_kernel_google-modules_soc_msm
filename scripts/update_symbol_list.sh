@@ -101,11 +101,10 @@ EOF
 
 function update_aosp_symlist() {
   if $BAZEL_BUILD; then
-    local bazel_parameters="--bazelrc=private/devices/google/${DEVICE_NAME}/device.bazelrc"
     local config_parameters="--config=fast --config=${DEVICE_NAME}"
     local build_target="//private/devices/google/${DEVICE_NAME}:sw5100_${DEVICE_NAME}_abi_update_symbol_list"
 
-    tools/bazel ${bazel_parameters} run ${config_parameters} ${build_target}
+    tools/bazel run ${config_parameters} ${build_target}
   else
     build_kernel_binaries "$@"
     extract_device_symbols 1 "${GKI_KERNEL_DIR}/${SYMBOL_LIST}"
