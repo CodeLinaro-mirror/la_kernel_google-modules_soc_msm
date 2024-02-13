@@ -228,7 +228,7 @@ function merge_aosp_to_device_kernel() {
     git commit -a --no-edit --quiet --no-verify
 
     echo "${merge_msg}" >> CommitInfo.txt
-    python ${bugid_script_dir}/BugId.py CommitInfo.txt
+    python3 ${bugid_script_dir}/BugId.py CommitInfo.txt
     git commit --amend --quiet -s -F CommitInfo.txt
     rm CommitInfo.txt
 
