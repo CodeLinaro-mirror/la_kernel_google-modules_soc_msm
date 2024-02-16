@@ -52,6 +52,8 @@ SW5100_MODULES_EXCLUDE_LIST = [
     # keep sorted
     "drivers/power/supply/qcom/qpnp-smblite-main.ko",
     "drivers/power/supply/qcom/qti-qbg-main.ko",
+    "drivers/remoteproc/qcom_rproc_slate.ko",
+    "drivers/rpmsg/qcom_glink_slatecom.ko",
     "drivers/soc/qcom/slate_events_bridge.ko",
     "drivers/soc/qcom/slate_events_bridge_rpmsg.ko",
     "drivers/soc/qcom/slate_rsb.ko",
