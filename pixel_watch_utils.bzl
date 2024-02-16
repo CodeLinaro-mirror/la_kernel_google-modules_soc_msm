@@ -298,7 +298,6 @@ def define_sw5100_pixel_watch(
             "dtbs",
         ],
         module_outs = _get_sw5100_in_tree_modules(),
-        module_implicit_outs = get_gki_modules_list("arm64"),
         outs = dtbs + dtb_overlays,
         srcs = [
             "//{}:kernel_aarch64_sources".format(KERNEL_DIR),
