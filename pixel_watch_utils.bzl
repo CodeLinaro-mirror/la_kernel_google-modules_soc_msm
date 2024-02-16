@@ -289,12 +289,7 @@ def define_sw5100_pixel_watch(
         ],
         dtstree = dtstree_target,
         kconfig_ext = "//private/google-modules/soc/msm:sw5100_kconfig_ext",
-        # TODO: b/321098228 - Create abi_gki_aarch64_pixelwatch symbol list for SW5100 on AOSP android14-5.15
-        #
-        # This can be uncommented once the symbol list is available on the GKI
-        # release branch that is in use. Otherwise, the build will fail because
-        # the symbol list cannot be found.
-        # kmi_symbol_list = "//common:android/abi_gki_aarch64_pixel_watch",
+        kmi_symbol_list = "//common:android/abi_gki_aarch64_pixel_watch",
         make_goals = [
             "modules",
             "dtbs",
