@@ -88,8 +88,10 @@ else
   BAZEL_PARAMETERS="--config=stamp --config=fast "
   BAZEL_PARAMETERS+="${DEVICE_BAZEL_BUILD_PARAMETERS} "
 
-  if [[ "${BUILD_KERNEL}" == 1 ]] || [[ -n "${NO_USE_GKI}" ]]; then
-    echo "Building with core-kernel generated from common/ source tree"
+  if [[ -n "${NO_USE_GKI}" ]]; then
+    echo "--config=no_download_gki detected in device.bazelrc; building with core-kernel generated from common/ source tree"
+  elif [[ "${BUILD_KERNEL}" == 1 ]]; then
+    echo "BUILD_KERNEL=1 detected on the command line; building with core-kernel generated from common/ source tree"
     BAZEL_PARAMETERS+="--config=no_download_gki "
   elif [[ -n "${GKI_BUILD_ID}" ]] && [[ -n "${USE_GKI}" ]]; then
     echo "Building with GKI prebuilts from ab/$GKI_BUILD_ID - kernel_aarch64"
