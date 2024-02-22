@@ -17,3 +17,4 @@ sched-walt.ko
 msm_performance.ko
 msm_sysstats.ko
 msm_kgsl.ko
+coresight.ko
