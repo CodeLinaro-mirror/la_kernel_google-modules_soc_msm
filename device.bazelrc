@@ -18,10 +18,10 @@ build:no_download_gki --use_prebuilt_gki=false
 #build --config=no_download_gki
 
 # disable symbol trimming, and consequently, GKI prebuilts by default
-#build --config=disable_symbol_trimming
+build --config=disable_symbol_trimming
 
 # enable GKI prebuilts by default
-build --config=download_gki
+#build --config=download_gki
 
 # This is required for the graphics external module, since it refers to
 # internal headers (e.g. header files under drivers/)
