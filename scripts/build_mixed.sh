@@ -83,6 +83,7 @@ else
 
   USE_GKI=`grep "^build --config=download_gki" $BASE_BAZELRC_FILE`
   NO_USE_GKI=`grep "^build --config=no_download_gki" $BASE_BAZELRC_FILE`
+  NO_SYMBOL_TRIMMING=`grep "^build --config=disable_symbol_trimming" $BASE_BAZELRC_FILE`
   GKI_BUILD_ID=`sed -n 's/.*gki_prebuilts=\([0-9]\+\).*/\1/p' $BASE_BAZELRC_FILE`
 
   BAZEL_PARAMETERS="--config=stamp --config=fast "
@@ -90,6 +91,11 @@ else
 
   if [[ -n "${NO_USE_GKI}" ]]; then
     echo "--config=no_download_gki detected in device.bazelrc; building with core-kernel generated from common/ source tree"
+  elif [[ -n "${NO_SYMBOL_TRIMMING}" ]]; then
+    echo "--config=disable_symbol_trimming detected in device.bazelrc; building with core-kernel generated from common/ source tree and symbol trimming disabled"
+  elif [[ "${DISABLE_SYMBOL_TRIMMING}" == "1" ]]; then
+    echo "DISABLE_SYMBOL_TRIMMING=1 detected on the command line; building with core-kernel generated from common/ source tree and symbol trimming disabled"
+    BAZEL_PARAMETERS+="--config=disable_symbol_trimming "
   elif [[ "${BUILD_KERNEL}" == 1 ]]; then
     echo "BUILD_KERNEL=1 detected on the command line; building with core-kernel generated from common/ source tree"
     BAZEL_PARAMETERS+="--config=no_download_gki "
@@ -99,6 +105,7 @@ else
     echo "Please check $BASE_BAZELRC_FILE"
     echo -e "  1) If BUILD_KERNEL=1 or \"build --config=no_download_gki\" ----> core kernel generated from common/ source tree"
     echo -e "  2) If \"build --config=download_gki\"                      ----> core-kernel based on GKI prebuilts"
+    echo -e "  3) If DISABLE_SYMBOL_TRIMMING=1 or \"build --config=disable_symbol_trimming\" --> core kernel generated from common/ source tree with symbol trimming disabled"
     exit 1
   fi
 

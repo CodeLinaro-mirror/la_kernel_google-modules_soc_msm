@@ -2,10 +2,12 @@
 #
 # Copyright (C) 2024 Google LLC
 
-build:pixel_debug_common --notrim
-build:pixel_debug_common --nokmi_symbol_list_strict_mode
-build:pixel_debug_common --nokmi_symbol_list_violations_check
-build:pixel_debug_common --config=no_download_gki
+build:disable_symbol_trimming --notrim
+build:disable_symbol_trimming --nokmi_symbol_list_strict_mode
+build:disable_symbol_trimming --nokmi_symbol_list_violations_check
+build:disable_symbol_trimming --config=no_download_gki
+
+build:pixel_debug_common --config=disable_symbol_triming
 
 build:download_gki --use_prebuilt_gki
 build:download_gki --use_signed_prebuilts
@@ -15,6 +17,10 @@ build:no_download_gki --use_prebuilt_gki=false
 # disable GKI prebuilts by default
 #build --config=no_download_gki
 
+# disable symbol trimming, and consequently, GKI prebuilts by default
+#build --config=disable_symbol_trimming
+
+# enable GKI prebuilts by default
 build --config=download_gki
 
 # This is required for the graphics external module, since it refers to
