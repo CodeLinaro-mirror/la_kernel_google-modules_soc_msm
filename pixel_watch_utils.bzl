@@ -90,6 +90,14 @@ SW5100_COMMON_EXTERNAL_MODULES = [
     "//private/google-modules/sound/mcu_mic_codec",
 ]
 
+SW5100_COMMON_EXTERNAL_MODULES_DDK_UAPI_HEADERS = [
+    "//private/msm-google-modules/audio:msm_audio_uapi_headers",
+    "//private/msm-google-modules/dataipa:msm_dataipa_uapi_headers",
+    "//private/msm-google-modules/display:msm_display_uapi_headers",
+    "//private/msm-google-modules/securemsm:msm_securemsm_uapi_headers",
+    "//private/msm-google-modules/video:msm_video_uapi_headers",
+]
+
 # TODO: b/323942195 - [Kleaf] Fix system_dlkm dedup_dlkm_modules feature when GKI modules are excluded
 #
 # Use all GKI modules for now. Otherwise, the GKI modules that are
@@ -170,6 +178,78 @@ extracted_system_dlkm = rule(
         "gki_modules": attr.string_list(
             doc = "A list of GKI modules",
             allow_empty = False,
+            mandatory = True,
+        ),
+    },
+    toolchains = [hermetic_toolchain.type],
+)
+
+def _merged_external_kernel_modules_uapi_headers(ctx):
+    hermetic_tools = hermetic_toolchain.get(ctx)
+
+    # Using "kernel-uapi-headers.tar.gz" to remain compatible
+    # with the existing tarball name.
+    out_uapi_headers_tarball_name = "kernel-uapi-headers.tar.gz"
+    out_file = ctx.actions.declare_file(out_uapi_headers_tarball_name)
+    inputs = []
+    outputs = [out_file]
+
+    for f in ctx.files.merged_kernel_uapi_headers:
+        if f.basename == "kernel-uapi-headers.tar.gz":
+            inputs.append(f)
+
+    for f in ctx.files.external_modules_kernel_uapi_headers:
+        if f.basename.endswith("uapi-headers.tar.gz"):
+            inputs.append(f)
+
+    intermediates_dir = paths.join(
+        ctx.bin_dir.path,
+        paths.dirname(ctx.build_file_path),
+        ctx.attr.name + "_intermediates",
+    )
+
+    command = hermetic_tools.setup
+    command += """
+        # Extract all UAPI headers
+        mkdir -p {intermediates_dir}
+
+        all_uapi_headers_archives=({all_uapi_headers_archives})
+
+        # Unpack and repack all archives to combine them
+        for archive in "${{all_uapi_headers_archives[@]}}"; do
+            tar xf ${{archive}} -C {intermediates_dir}
+        done
+
+        tar czf {out_name} -C {intermediates_dir} usr
+    """.format(
+        intermediates_dir = intermediates_dir,
+        all_uapi_headers_archives = " ".join([archive.path for archive in inputs]),
+        out_name = out_file.path,
+    )
+
+    ctx.actions.run_shell(
+        mnemonic = "MergedExternalKernelModulesUAPIHeaders",
+        inputs = inputs,
+        outputs = outputs,
+        tools = hermetic_tools.deps,
+        progress_message = "Merging external kernel modules UAPI headers",
+        command = command,
+    )
+
+    return [DefaultInfo(files = depset(outputs))]
+
+merged_external_kernel_modules_uapi_headers = rule(
+    doc = """Merges the UAPI headers from external modules with the UAPI headers from the kernel""",
+    implementation = _merged_external_kernel_modules_uapi_headers,
+    attrs = {
+        "merged_kernel_uapi_headers": attr.label(
+            doc = "The UAPI headers from the core-kernel and in-tree UAPI headers merged together.",
+            allow_files = True,
+            mandatory = True,
+        ),
+        "external_modules_kernel_uapi_headers": attr.label_list(
+            doc = "A list of labels referring to ddk_uapi_headers() targets for external modules.",
+            allow_files = True,
             mandatory = True,
         ),
     },
@@ -370,9 +450,15 @@ def define_sw5100_pixel_watch(
     )
 
     merged_kernel_uapi_headers(
-        name = "sw5100_{}_merged_uapi_headers".format(device_name),
+        name = "sw5100_{}_merged_kernel_and_in_tree_uapi_headers".format(device_name),
         kernel_build = ":sw5100_{}".format(device_name),
         kernel_modules = [":sw5100_{}_ext_modules".format(device_name)],
+    )
+
+    merged_external_kernel_modules_uapi_headers(
+        name = "sw5100_{}_merged_kernel_uapi_headers".format(device_name),
+        merged_kernel_uapi_headers = ":sw5100_{}_merged_kernel_and_in_tree_uapi_headers".format(device_name),
+        external_modules_kernel_uapi_headers = SW5100_COMMON_EXTERNAL_MODULES_DDK_UAPI_HEADERS,
     )
 
     hermetic_genrule(
@@ -487,7 +573,7 @@ def define_sw5100_pixel_watch(
     device_dist_targets = [
         ":sw5100_{}".format(device_name),
         ":sw5100_{}_unstripped_modules_archive".format(device_name),
-        ":sw5100_{}_merged_uapi_headers".format(device_name),
+        ":sw5100_{}_merged_kernel_uapi_headers".format(device_name),
         ":sw5100_{}_modules_install".format(device_name),
         ":sw5100_{}_images".format(device_name),
         "//common:kernel_aarch64_download_or_build",
