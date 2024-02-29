@@ -85,7 +85,7 @@ SW5100_COMMON_EXTERNAL_MODULES = [
     "//private/google-modules/nfc/nxp/snxxx:nfc_modules",
     "//private/google-modules/soc/msm/usb_shim",
     "//private/google-modules/soc/msm/debug_kinfo",
-    # TODO: Enable once smblite-shim is fully supported "//private/google-modules/soc/msm/drivers/power/supply/google:google-smblite-hvdcp",
+    "//private/google-modules/soc/msm/drivers/power/supply/google:google-smblite-hvdcp",
     "//private/google-modules/soc/msm/restart_debug",
     "//private/google-modules/sound/mcu_mic_codec",
 ]
