@@ -78,6 +78,10 @@
 		/* Delay 3000 ms between retries until sw5100_bms is ready */
 		google,batt-init-delay = <3000>;
 
+		/* Ignore the initial soc(power-on soc) since it is not accurate */
+		/* restart the calculation after receiving the update from hvdcp_opti */
+		google,batt-ignore-pon-soc;
+
 		google,chg-battery-capacity = <306>;
 
 		google,chg-cc-ua-resolution = <25000>;
