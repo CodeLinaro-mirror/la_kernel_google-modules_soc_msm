@@ -91,6 +91,12 @@
 			131
 			41
 		>;
+
+		/*
+		 * Delay shutdown due to discharging battery at 0% SOC by
+		 * 110 seconds.
+		 */
+		google,vbatt-crit-deadline-sec = <110>;
 	};
 
 	google_charger: google,charger {
