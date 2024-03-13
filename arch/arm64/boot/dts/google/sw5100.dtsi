@@ -15,6 +15,7 @@
 
 &aliases {
 	hsuart1 = &HSUART1;
+	i2c0 = &qupv3_se0_i2c;
 };
 
 &firmware {
