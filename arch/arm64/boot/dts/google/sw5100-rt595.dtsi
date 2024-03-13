@@ -76,8 +76,8 @@
 		/* decide boot to OS or off-mode charging, needs HW support */
 		google,shutdown-flag-disable;
 
-		/* Delay 3000 ms between retries until sw5100_bms is ready */
-		google,batt-init-delay = <3000>;
+		/* Delay 5000 ms between retries until sw5100_bms is ready */
+		google,batt-init-delay = <5000>;
 
 		google,chg-battery-capacity = <306>;
 
@@ -95,6 +95,7 @@
 	google_charger: google,charger {
 		compatible = "google,charger";
 		#cooling-cells = <2>;
+		google,has-std-votables;
 		google,chg-power-supply = "sw5100_bms";
 		google,bat-power-supply = "battery";
 		google,usb-power-supply = "usb";
@@ -124,6 +125,13 @@
 	extcon_usb_shim: extcon_usb_shim {
 		compatible = "google,extcon-usb-shim";
 		extcon = <&pm5100_charger>;
+	};
+
+	google_hvdcp: google,hvdcp {
+		compatible = "google,smblite-hvdcp";
+		google,qcom-psy = "qcom_usb";
+		google,shim-psy = "usb";
+		status = "disabled";
 	};
 };
 
@@ -348,10 +356,6 @@
 	};
 };
 
-&socd_trip {
-	temperature = <100>;
-};
-
 &quat_mi2s_sck_active {
 	config {
 		drive-strength = <2>;   /* 2 mA */
@@ -387,6 +391,10 @@
 		status = "ok";
 		compatible = "google,mcu_mic_codec";
 	};
+};
+
+&besbev_codec {
+	qcom,visense-support = <0>;
 };
 
 &monaco_snd {
