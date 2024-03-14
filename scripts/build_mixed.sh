@@ -56,10 +56,6 @@ if ! $BAZEL_BUILD; then
 
   build/build.sh "$@"
 
-
-  if [[ "${BUILD_KERNEL}" != 1 ]]; then
-    check_dirty_common
-  fi
 else
   if [[ -z "${DEVICE_BAZEL_BUILD_PARAMETERS}" ]] || \
      [[ -z "${DEVICE_BAZEL_DIST_TARGET}" ]]; then
@@ -103,4 +99,8 @@ else
   fi
 
   tools/bazel run ${BAZEL_PARAMETERS} ${DEVICE_BAZEL_DIST_TARGET} "$@"
+fi
+
+if [[ "${BUILD_KERNEL}" != 1 ]]; then
+  check_dirty_common
 fi
