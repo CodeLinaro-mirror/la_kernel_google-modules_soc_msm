@@ -6,15 +6,15 @@
 
 source private/google-modules/soc/msm/scripts/script_utils.sh
 
-GKI_KERNEL_DIR="common"
-GKI_KERNEL_REMOTE="aosp"
-GKI_KERNEL_BRANCH=$(. ${GKI_KERNEL_DIR}/build.config.constants && echo ${BRANCH})
-DEVICE_KERNEL_DIR="private/msm-google"
-SYMBOL_LIST=$($BAZEL_BUILD && echo "android/abi_gki_aarch64_pixel_watch" || echo "android/abi_gki_aarch64_general")
-OUT_DIR="out/${GKI_KERNEL_BRANCH}"
-DIST_DIR=${OUT_DIR}/dist
-VMLINUX_TMP=${OUT_DIR}/private/vmlinux
-GKI_MODULES_LIST="android/gki_aarch64_modules"
+readonly GKI_KERNEL_DIR="common"
+readonly GKI_KERNEL_REMOTE="aosp"
+readonly GKI_KERNEL_BRANCH=$(. ${GKI_KERNEL_DIR}/build.config.constants && echo ${BRANCH})
+readonly DEVICE_KERNEL_DIR="private/msm-google"
+readonly SYMBOL_LIST=$($BAZEL_BUILD && echo "android/abi_gki_aarch64_pixel_watch" || echo "android/abi_gki_aarch64_general")
+readonly OUT_DIR="out/${GKI_KERNEL_BRANCH}"
+readonly DIST_DIR=${OUT_DIR}/dist
+readonly VMLINUX_TMP=${OUT_DIR}/private/vmlinux
+readonly GKI_MODULES_LIST="android/gki_aarch64_modules"
 PREPARE_AOSP_SYMLIST="0"
 BUG=""
 COMMIT_TEXT=""
