@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/bash -e
 # SPDX-License-Identifier: GPL-2.0
 #
 # Generate GKI kernel and device kernel binaries
@@ -12,13 +12,6 @@ export GKI_BUILD_CONFIG
 export GKI_PREBUILTS_DIR
 
 BUILD_KERNEL=${BUILD_KERNEL:-1}
-
-function exit_if_error() {
-  if [[ $1 -ne 0 ]]; then
-    echo "ERROR: $2: retval=$1" >&2
-    exit $1
-  fi
-}
 
 function check_dirty_common() {
   if [[ -f ${GKI_PREBUILTS_DIR}/vmlinux ]]; then
@@ -111,5 +104,3 @@ else
 
   tools/bazel run ${BAZEL_PARAMETERS} ${DEVICE_BAZEL_DIST_TARGET} "$@"
 fi
-
-exit_if_error $? "Failed to create mixed build"
