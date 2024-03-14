@@ -1,8 +1,8 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-2.0
 #
-# Update the general symbol list and prepare a suitable commit
-# message for AOSP submission.
+# Update the symbol list and prepare a suitable commit message for AOSP
+# submission.
 
 source private/google-modules/soc/msm/scripts/script_utils.sh
 
@@ -11,6 +11,7 @@ readonly GKI_KERNEL_REMOTE="aosp"
 readonly GKI_KERNEL_BRANCH=$(. ${GKI_KERNEL_DIR}/build.config.constants && echo ${BRANCH})
 readonly DEVICE_KERNEL_DIR="private/msm-google"
 readonly SYMBOL_LIST=$($BAZEL_BUILD && echo "android/abi_gki_aarch64_pixel_watch" || echo "android/abi_gki_aarch64_general")
+readonly SYMBOL_LIST_NAME=$($BAZEL_BUILD && echo "Pixel Watch" || echo "general")
 readonly OUT_DIR="out/${GKI_KERNEL_BRANCH}"
 readonly DIST_DIR=${OUT_DIR}/dist
 readonly VMLINUX_TMP=${OUT_DIR}/private/vmlinux
@@ -61,9 +62,7 @@ function verify_aosp_tree {
 
 function make_symbol_list_commit_text() {
   COMMIT_TEXT=$(mktemp -t symlist_commit_text.XXXXX)
-  echo "ANDROID: GKI: Update the ABI symbol list" > ${COMMIT_TEXT}
-  echo >> ${COMMIT_TEXT}
-  echo "Update the general symbol list." >> ${COMMIT_TEXT}
+  echo "ANDROID: GKI: Update symbol list for ${SYMBOL_LIST_NAME}" > ${COMMIT_TEXT}
   echo >> ${COMMIT_TEXT}
   echo "Bug: ${BUG}" >> ${COMMIT_TEXT}
 }
