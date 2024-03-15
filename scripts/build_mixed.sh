@@ -14,13 +14,20 @@ export GKI_PREBUILTS_DIR
 BUILD_KERNEL=${BUILD_KERNEL:-1}
 
 function check_dirty_common() {
-  if [[ -f ${GKI_PREBUILTS_DIR}/vmlinux ]]; then
+  if ! $BAZEL_BUILD; then
+    local gki_artifacts_dir="${GKI_PREBUILTS_DIR}"
+  else
+    local device_name=$(echo ${DEVICE_BAZEL_DIST_TARGET} | cut -d '/' -f6 | cut -d ':' -f1)
+    local gki_artifacts_dir="out/${device_name}/dist"
+  fi
+
+  if [[ -f ${gki_artifacts_dir}/vmlinux ]]; then
     local sha_file=vmlinux
   else
     local sha_file=boot.img
   fi
 
-  local prebuilts_sha=$(strings ${GKI_PREBUILTS_DIR}/${sha_file} |
+  local prebuilts_sha=$(strings ${gki_artifacts_dir}/${sha_file} |
                         grep "Linux version 5.15" | sed -n "s/^.*-g\([0-9a-f]\{12\}\)-.*/\1/p")
   local common_sha=$(git -C common/ log -1 --abbrev=12 --pretty="format:%h")
   local modified_kernel_files=$(git -C common/ --no-optional-locks status -uno --porcelain ||
