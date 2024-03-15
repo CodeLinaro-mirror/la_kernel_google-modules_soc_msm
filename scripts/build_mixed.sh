@@ -70,9 +70,9 @@ else
     exit 1
   fi
 
-  USE_GKI=`grep "^build --config=download_gki" $BASE_BAZELRC_FILE`
-  NO_USE_GKI=`grep "^build --config=no_download_gki" $BASE_BAZELRC_FILE`
-  NO_SYMBOL_TRIMMING=`grep "^build --config=disable_symbol_trimming" $BASE_BAZELRC_FILE`
+  USE_GKI=`grep "^build --config=download_gki" $BASE_BAZELRC_FILE || true`
+  NO_USE_GKI=`grep "^build --config=no_download_gki" $BASE_BAZELRC_FILE || true`
+  NO_SYMBOL_TRIMMING=`grep "^build --config=disable_symbol_trimming" $BASE_BAZELRC_FILE || true`
   GKI_BUILD_ID=`sed -n 's/.*gki_prebuilts=\([0-9]\+\).*/\1/p' $BASE_BAZELRC_FILE`
 
   BAZEL_PARAMETERS="--config=stamp --config=fast "
