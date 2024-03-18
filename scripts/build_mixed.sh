@@ -3,6 +3,8 @@
 #
 # Generate GKI kernel and device kernel binaries
 
+trap 'echo $0: line $LINENO: command exited with status $? >&2' ERR
+
 source private/google-modules/soc/msm/scripts/script_utils.sh
 
 # Need to be exported for build.sh usage.
