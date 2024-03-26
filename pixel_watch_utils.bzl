@@ -45,6 +45,7 @@ SW5100_ADDITIONAL_IN_TREE_MODULES = [
     # keep sorted
     "drivers/i2c/i2c-dev.ko",
     "drivers/irqchip/msm_show_resume_irq.ko",
+    "drivers/watchdog/softdog.ko",
 ]
 
 # These modules are not required on sw5100 devices and
