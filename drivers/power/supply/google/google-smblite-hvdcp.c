@@ -13,35 +13,32 @@ Controller state transitions illustrated below in graphviz format:
 		USBIN_SUSPEND_WAIT -> ENTER_IDLE_WAIT [label="usbin suspended"]
 
 		ENTER_IDLE_WAIT -> NEGOTIATION [label="Charger in QC3.0 idle mode"]
-		ENTER_IDLE_WAIT -> PAUSE [label="PMIC boost=1", fontcolor=teal, color=teal]
 
 		NEGOTIATION -> NEGOTIATION [label="Voltage adjusted"]
 		NEGOTIATION -> SETTLE_MONITOR [label="Voltage within target"]
-		NEGOTIATION -> PAUSE [label="PMIC boost=1", fontcolor=teal, color=teal]
+		NEGOTIATION -> ABANDON_RECOVERY_USBIN_PREP [label="PMIC boost=1 || Forced abandon timeout reached", fontcolor=red, color=red]
 
 		SETTLE_MONITOR -> NEGOTIATION [label="Voltage changed"]
 		SETTLE_MONITOR -> USBIN_RESUME_WAIT [label="Voltage remained consistent"]
 
+		USBIN_RESUME_WAIT -> USBIN_ACTIVE_WAIT [label="PMIC boost recovery"]
 		USBIN_RESUME_WAIT -> DONE [label="usbin resumed && !abandoning"]
 		USBIN_RESUME_WAIT -> ABANDONED [label="usbin resumed && abandoning", fontcolor=maroon, color=maroon]
 		DONE -> OFF [label="unplug"]
 
-		PAUSE -> ENTER_IDLE_WAIT [label="PMIC boost=0\n&& previous state=ENTER_IDLE_WAIT", fontcolor=navy, color=navy]
-		PAUSE -> NEGOTIATION [label="PMIC boost=0\n&& previous state=NEGOTIATION", fontcolor=navy, color=navy]
-
-		USBIN_SUSPEND_WAIT -> USBIN_RESUME_WAIT [label="Forced abandon timeout reached", fontcolor=red, color=red]
-		ENTER_IDLE_WAIT -> USBIN_RESUME_WAIT [label="Forced abandon timeout reached", fontcolor=red, color=red]
-		NEGOTIATION -> USBIN_RESUME_WAIT [label="Forced abandon timeout reached", fontcolor=red, color=red]
-		SETTLE_MONITOR -> USBIN_RESUME_WAIT [label="Forced abandon timeout reached", fontcolor=red, color=red]
+		USBIN_SUSPEND_WAIT -> ABANDON_RECOVERY_USBIN_PREP [label="PMIC boost=1 || Forced abandon timeout reached", fontcolor=red, color=red]
+		ENTER_IDLE_WAIT -> ABANDON_RECOVERY_USBIN_PREP [label="PMIC boost=1 || Forced abandon timeout reached", fontcolor=red, color=red]
+		SETTLE_MONITOR -> ABANDON_RECOVERY_USBIN_PREP [label="Forced abandon timeout reached", fontcolor=teal, color=teal]
 
 		USBIN_SUSPEND_WAIT -> ABANDON_VIA_5V [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
 		ENTER_IDLE_WAIT -> ABANDON_VIA_5V [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
 		NEGOTIATION -> ABANDON_VIA_5V [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
 		SETTLE_MONITOR -> ABANDON_VIA_5V [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
 
-		ABANDON_VIA_5V -> USBIN_RESUME_WAIT [label="Abandon command sent || Forced abandon timeout", fontcolor=red, color=red]
-		ABANDON_VIA_5V -> PAUSE [label="PMIC boost=1", fontcolor=teal, color=teal]
+		ABANDON_VIA_5V -> ABANDON_RECOVERY_USBIN_PREP [label="PMIC boost=1 || Forced abandon timeout reached", fontcolor=red, color=red]
 		ABANDONED -> OFF [label="unplug"]
+
+		ABANDON_RECOVERY_USBIN_PREP -> USBIN_RESUME_WAIT [label="PMIC boost=0 && (APSD forced if: (timeout reached || voltage > ceiling))"]
 	}
 */
 
@@ -67,22 +64,21 @@ Controller state transitions illustrated below in graphviz format:
 #define NUM_VOLTAGE_READS 15
 #define PMIC_USBIN_SUSPENDED_ICL 0
 #define VBUS_MEAS_ERROR_UV 30000
+#define USBIN_PREP_WAIT_MS 200
 #define SUSPEND_WAIT_MS 50
 #define ACTIVE_WAIT_MS 200
 #define VOLTAGE_CHECK_RETRY_MS 50
 #define WAIT_DISABLED U32_MAX
-#define BOOST_DISABLE_HOLDOFF_MS 250
-#define ABANDON_SWITCH_WAIT_MS 200
 
 #define STATES \
 	X(OFF) \
 	X(READY) \
-	X(PAUSE) \
 	X(USBIN_ACTIVE_WAIT) \
 	X(USBIN_SUSPEND_WAIT) \
 	X(ENTER_IDLE_WAIT) \
 	X(NEGOTIATION) \
 	X(SETTLE_MONITOR) \
+	X(ABANDON_RECOVERY_USBIN_PREP) \
 	X(USBIN_RESUME_WAIT) \
 	X(DONE) \
 	X(ABANDON_VIA_5V) \
@@ -129,8 +125,8 @@ struct state_data {
 };
 
 struct session_data {
-	enum hvdcp_state pre_pause_state;
-	bool pause;
+	bool pmic_had_boost;
+	bool boost_recovery;
 
 	/*
 	 * Slow waits are enabled if a charger voltage change occurs while
@@ -386,21 +382,14 @@ static void reset_state_locked(struct hvdcp *hvdcp)
 	alarm_try_to_cancel(&hvdcp->controller_alarm);
 	suspend_usbin(hvdcp, false);
 
-	hvdcp->sesh_data.pause = false;
-	hvdcp->sesh_data.pre_pause_state = NUM_HVDCP_STATES;
+	hvdcp->sesh_data.pmic_had_boost = false;
+	hvdcp->sesh_data.boost_recovery = false;
 	hvdcp->sesh_data.slow_waits = false;
 	hvdcp->sesh_data.abandon = false;
 	hvdcp->sesh_data.start_voltage = 0;
 
 	clear_state_data_locked(&hvdcp->state_data);
 	set_voltage_max(0);
-}
-
-static bool is_pausable_state(enum hvdcp_state state)
-{
-	return (state == HVDCP_ENTER_IDLE_WAIT)
-		|| (state == HVDCP_NEGOTIATION)
-		|| (state == HVDCP_ABANDON_VIA_5V);
 }
 
 static bool is_state_relevant_for_abandon_via_5v(enum hvdcp_state state)
@@ -440,6 +429,19 @@ static unsigned int accumulated_time_towards_abandon(struct session_data *data,
 	}
 
 	return total;
+}
+
+static bool state_needs_recovery_from_boost(enum hvdcp_state state)
+{
+	switch (state) {
+	case HVDCP_USBIN_SUSPEND_WAIT:
+	case HVDCP_ENTER_IDLE_WAIT:
+	case HVDCP_NEGOTIATION:
+	case HVDCP_ABANDON_VIA_5V:
+		return true;
+	default:
+		return false;
+	}
 }
 
 static void controller_work(struct work_struct *work)
@@ -489,7 +491,7 @@ rerun_controller:
 		&& is_state_relevant_for_forced_abandon(hvdcp->state)) {
 		dev_err(hvdcp->dev, "Force abandon!\n");
 		sesh_data->abandon = true;
-		new_state = HVDCP_USBIN_RESUME_WAIT;
+		new_state = HVDCP_ABANDON_RECOVERY_USBIN_PREP;
 		wait_ms = 0;
 		goto out;
 	}
@@ -508,37 +510,7 @@ rerun_controller:
 		goto out;
 	}
 
-
-	if (is_boost_en) {
-		dev_dbg(hvdcp->dev, "Boost detected, pausing\n");
-		sesh_data->pause = true;
-	} else if (sesh_data->pause) {
-		dev_dbg(hvdcp->dev, "Boost off detected, resuming\n");
-		sesh_data->pause = false;
-
-		/*
-		 * Schedule a wait in case boost was just turned off so PMIC can
-		 * settle.
-		 */
-		wait_ms = BOOST_DISABLE_HOLDOFF_MS;
-		goto out;
-	}
-
-	if (sesh_data->pause) {
-		if (is_pausable_state(hvdcp->state)) {
-			sesh_data->pre_pause_state = hvdcp->state;
-			new_state = HVDCP_PAUSE;
-			goto out;
-		}
-	} else {
-		if ((hvdcp->state == HVDCP_PAUSE)
-			&& is_pausable_state(sesh_data->pre_pause_state)) {
-			new_state = sesh_data->pre_pause_state;
-			sesh_data->pre_pause_state = NUM_HVDCP_STATES;
-			wait_ms = 0;
-			goto out;
-		}
-	}
+	sesh_data->pmic_had_boost = sesh_data->pmic_had_boost || is_boost_en;
 
 	now = ktime_get_boottime();
 	waited_dur_ms = ktime_ms_delta(now, state_data->last_state_work_kt);
@@ -573,6 +545,8 @@ rerun_controller:
 			break;
 		}
 
+		sesh_data->pmic_had_boost = false;
+		sesh_data->boost_recovery = false;
 		/*
 		 * Suspend the charging path so that:
 		 *   - We can read an accurate charger voltage without drops due
@@ -596,7 +570,9 @@ rerun_controller:
 			break;
 		}
 
-		if (read_voltage(hvdcp, &sesh_data->start_voltage) != 0) {
+		if ((sesh_data->start_voltage == 0)
+			&& read_voltage(hvdcp,
+					&sesh_data->start_voltage) != 0) {
 			wait_ms = VOLTAGE_CHECK_RETRY_MS;
 			break;
 		}
@@ -607,10 +583,7 @@ rerun_controller:
 	case HVDCP_ENTER_IDLE_WAIT:
 		ret = run_cmd(hvdcp, CMD_IDLE, &wait_ms);
 		if (ret == -EAGAIN) {
-			/*
-			 * Expecting pause. Force a controller loop rerun
-			 * to hit the pause handling above
-			 */
+			sesh_data->pmic_had_boost = true;
 			wait_ms = 0;
 			break;
 		}
@@ -635,7 +608,7 @@ rerun_controller:
 		cmd = (delta > 0) ? CMD_INCREMENT : CMD_DECREMENT;
 		ret = run_cmd(hvdcp, cmd, &wait_ms);
 		if (ret == -EAGAIN) {
-			/* Expecting pause state transition */
+			sesh_data->pmic_had_boost = true;
 			wait_ms = 0;
 			break;
 		}
@@ -675,8 +648,40 @@ rerun_controller:
 		}
 
 		set_voltage_max(voltage);
+		/* Can go straight to waiting for USBIN to resume */
 		new_state = HVDCP_USBIN_RESUME_WAIT;
 		wait_ms = 0;
+		break;
+	case HVDCP_ABANDON_RECOVERY_USBIN_PREP:
+		/* Wait for boost to stop. Note, we won't reset
+		 * hvdcp->had_boost. Instead we'll do that in in
+		 * HVDCP_USBIN_ACTIVE_WAIT, since it checks that there is no
+		 * boost *and* that USBIN was successfully resumed.
+		 */
+		if (is_boost_en) {
+			wait_ms = USBIN_PREP_WAIT_MS;
+			break;
+		}
+
+		ret = read_voltage(hvdcp, &voltage);
+		if ((ret != 0) || (voltage > hvdcp->voltage_ceiling)) {
+			/*
+			 * Force APSD to rerun to hopefully reset charger to
+			 * base voltage.
+			 */
+			dev_warn(hvdcp->dev,
+				"Charger voltage reset via APSD\n");
+			smblite_lib_rerun_apsd(hvdcp->smblite_shim->chg);
+			if (sesh_data->abandon)
+				wait_ms = USBIN_PREP_WAIT_MS;
+			else {
+				/* Wait for trigger via hvdcp_req_notify() */
+				wait_ms = WAIT_DISABLED;
+			}
+		} else {
+			wait_ms = 0;
+		}
+		new_state = HVDCP_USBIN_RESUME_WAIT;
 		break;
 	case HVDCP_USBIN_RESUME_WAIT:
 		ret = suspend_usbin(hvdcp, false);
@@ -686,6 +691,14 @@ rerun_controller:
 		}
 		if (sesh_data->abandon)
 			new_state = HVDCP_ABANDONED;
+		else if (sesh_data->boost_recovery) {
+			new_state = HVDCP_USBIN_ACTIVE_WAIT;
+			/*
+			 * The only state transition here that requires more
+			 * controller work
+			 */
+			wait_ms = 0;
+		}
 		else
 			new_state = HVDCP_DONE;
 		break;
@@ -706,7 +719,7 @@ rerun_controller:
 
 		ret = run_cmd(hvdcp, CMD_FORCE_5V, &wait_ms);
 		if (ret == -EAGAIN) {
-			/* Expecting pause state transition */
+			sesh_data->pmic_had_boost = true;
 			wait_ms = 0;
 			break;
 		}
@@ -719,6 +732,13 @@ rerun_controller:
 	}
 
 out:
+	if (sesh_data->pmic_had_boost
+		&& state_needs_recovery_from_boost(new_state)) {
+		sesh_data->boost_recovery = true;
+		new_state = HVDCP_ABANDON_RECOVERY_USBIN_PREP;
+		wait_ms = 0;
+	}
+
 	update_state_locked(hvdcp, new_state);
 	mutex_unlock(&hvdcp->lock);
 
@@ -806,13 +826,8 @@ static int boost_notify(struct notifier_block *nb, unsigned long boost_en,
 		|| (hvdcp->state == HVDCP_ABANDONED))
 		goto out;
 
-	/* Only activate pause trigger. If boost gets disabled by the time the
-	 * control loop runs, it will play it safe and wait before unpausing
-	 * and resuming state processing.
-	 */
 	if (((enum smblite_shim_boost_sts)boost_en) == SMBLITE_SHIM_BOOST_EN) {
-		dev_dbg(hvdcp->dev, "pausing\n");
-		hvdcp->sesh_data.pause = true;
+		hvdcp->sesh_data.pmic_had_boost = true;
 	}
 
 	queue_work(hvdcp->controller_q, &hvdcp->controller_work);
