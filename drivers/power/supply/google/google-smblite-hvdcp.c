@@ -6,9 +6,10 @@ Controller state transitions illustrated below in graphviz format:
 
 	digraph {
 		OFF -> READY [label="HVDCP request received"]
-		READY -> USBIN_SUSPEND_WAIT [label="HVDCP functionality enabled"]
+		READY -> USBIN_ACTIVE_WAIT [label="HVDCP functionality enabled"]
 		READY -> OFF [label="unplug"]
 
+		USBIN_ACTIVE_WAIT -> USBIN_SUSPEND_WAIT [label="usbin is active and drawing current"]
 		USBIN_SUSPEND_WAIT -> ENTER_IDLE_WAIT [label="usbin suspended"]
 
 		ENTER_IDLE_WAIT -> NEGOTIATION [label="Charger in QC3.0 idle mode"]
@@ -62,6 +63,7 @@ Controller state transitions illustrated below in graphviz format:
 #define PMIC_USBIN_SUSPENDED_ICL 0
 #define VBUS_MEAS_ERROR_UV 30000
 #define SUSPEND_WAIT_MS 50
+#define ACTIVE_WAIT_MS 200
 #define VOLTAGE_CHECK_RETRY_MS 50
 #define WAIT_DISABLED U32_MAX
 #define BOOST_DISABLE_HOLDOFF_MS 250
@@ -71,6 +73,7 @@ Controller state transitions illustrated below in graphviz format:
 	X(OFF) \
 	X(READY) \
 	X(PAUSE) \
+	X(USBIN_ACTIVE_WAIT) \
 	X(USBIN_SUSPEND_WAIT) \
 	X(ENTER_IDLE_WAIT) \
 	X(NEGOTIATION) \
@@ -168,6 +171,11 @@ struct hvdcp {
 	struct gvotable_election *fake_psy_online_votable;
 };
 
+enum usbin_active_type {
+	USBIN_ACTIVE,
+	USBIN_SUSPENDED,
+};
+
 static inline uint16_t get_cmd_wait(struct hvdcp *hvdcp, enum cmd cmd)
 {
 	return hvdcp->sesh_data.slow_waits
@@ -243,7 +251,7 @@ static int suspend_usbin(struct hvdcp *hvdcp, bool suspend)
 				PMIC_USBIN_SUSPENDED_ICL, suspend);
 }
 
-static bool is_usbin_suspended(struct hvdcp *hvdcp)
+static bool is_usbin(struct hvdcp *hvdcp, enum usbin_active_type query)
 {
 	struct smblite_shim *shim = hvdcp->smblite_shim;
 	int pmic_icl;
@@ -253,15 +261,27 @@ static bool is_usbin_suspended(struct hvdcp *hvdcp)
 	ret = smblite_lib_get_charge_param(shim->chg,
 					&shim->chg->param.icl_stat,
 					&pmic_icl);
-	if (ret != 0)
-		pmic_icl = PMIC_USBIN_SUSPENDED_ICL + 1;
+	if (ret != 0) {
+		dev_dbg(hvdcp->dev, "Could not read PMIC ICL (%d)\n", ret);
+		return false;
+	}
 
 	ret = smblite_lib_get_prop_usbin_current(shim->chg, &curr_now);
-	if (ret != 0)
-		curr_now.intval = USBIN_SUSPENDED_MAX_UA + 1;
+	if (ret != 0) {
+		dev_dbg(hvdcp->dev, "Could not get USB current (%d)\n", ret);
+		return false;
+	}
+
+	dev_dbg(hvdcp->dev, "icl:%d current:%d query:%s\n", pmic_icl,
+		curr_now.intval,
+		(query == USBIN_ACTIVE) ? "active" : "suspend");
+
+	if (query == USBIN_ACTIVE)
+		return (pmic_icl != PMIC_USBIN_SUSPENDED_ICL)
+			&& (curr_now.intval > USBIN_SUSPENDED_MAX_UA);
 
 	return (pmic_icl == PMIC_USBIN_SUSPENDED_ICL)
-		&& (curr_now.intval < USBIN_SUSPENDED_MAX_UA);
+		&& (curr_now.intval <= USBIN_SUSPENDED_MAX_UA);
 }
 
 static int read_voltage(struct hvdcp *hvdcp, int *voltage_out)
@@ -409,7 +429,9 @@ static void controller_work(struct work_struct *work)
 
 rerun_controller:
 	dev_dbg(hvdcp->dev, "entry\n");
+
 	is_boost_en = smblite_lib_is_boost_en(hvdcp->smblite_shim->chg);
+	dev_dbg(hvdcp->dev, "Boost en: %u\n", is_boost_en);
 	wait_ms = WAIT_DISABLED;
 
 	mutex_lock(&hvdcp->lock);
@@ -495,6 +517,15 @@ rerun_controller:
 			wait_ms = WAIT_DISABLED;
 			break;
 		}
+		new_state = HVDCP_USBIN_ACTIVE_WAIT;
+		wait_ms = 0;
+		break;
+	case HVDCP_USBIN_ACTIVE_WAIT:
+		if (is_boost_en || is_usbin(hvdcp, USBIN_SUSPENDED)) {
+			wait_ms = ACTIVE_WAIT_MS;
+			break;
+		}
+
 		/*
 		 * Suspend the charging path so that:
 		 *   - We can read an accurate charger voltage without drops due
@@ -513,7 +544,7 @@ rerun_controller:
 		wait_ms = SUSPEND_WAIT_MS;
 		break;
 	case HVDCP_USBIN_SUSPEND_WAIT:
-		if (!is_usbin_suspended(hvdcp)) {
+		if (is_usbin(hvdcp, USBIN_ACTIVE)) {
 			wait_ms = SUSPEND_WAIT_MS;
 			break;
 		}
