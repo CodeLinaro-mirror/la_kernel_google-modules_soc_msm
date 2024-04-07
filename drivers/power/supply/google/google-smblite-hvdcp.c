@@ -68,6 +68,7 @@ Controller state transitions illustrated below in graphviz format:
 #define WAIT_DISABLED U32_MAX
 #define BOOST_DISABLE_HOLDOFF_MS 250
 #define ABANDON_SWITCH_WAIT_MS 200
+#define RESET_VOLTAGE_MAX_WAIT_MS 6000
 
 #define STATES \
 	X(OFF) \
@@ -137,6 +138,8 @@ struct session_data {
 
 	bool abandon;
 	unsigned int total_elapsed_ms[NUM_HVDCP_STATES];
+
+	int start_voltage;
 };
 
 struct cmd_wait_info {
@@ -311,15 +314,17 @@ static int read_voltage(struct hvdcp *hvdcp, int *voltage_out)
 	}
 
 	avg = (avg / NUM_VOLTAGE_READS);
-	*voltage_out = (avg + VBUS_MEAS_ERROR_UV);
 
-	if (ret == 0)
+	if (ret == 0) {
+		*voltage_out = (avg + VBUS_MEAS_ERROR_UV);
 		dev_info(hvdcp->dev, "Voltage: avg:%d min:%d max:%d " \
 			"returned (w/ %d meas err):%d (uV)\n",
 			avg, minimum, maximum, VBUS_MEAS_ERROR_UV,
 			*voltage_out);
-	else
+	} else {
+		*voltage_out = 0;
 		dev_err(hvdcp->dev, "Voltage read error: %d\n", ret);
+	}
 
 	return ret;
 }
@@ -370,10 +375,13 @@ static void reset_state_locked(struct hvdcp *hvdcp)
 	update_state_locked(hvdcp, HVDCP_OFF);
 	alarm_try_to_cancel(&hvdcp->controller_alarm);
 	suspend_usbin(hvdcp, false);
+
 	hvdcp->sesh_data.pause = false;
 	hvdcp->sesh_data.pre_pause_state = NUM_HVDCP_STATES;
 	hvdcp->sesh_data.slow_waits = false;
 	hvdcp->sesh_data.abandon = false;
+	hvdcp->sesh_data.start_voltage = 0;
+
 	clear_state_data_locked(&hvdcp->state_data);
 	set_voltage_max(0);
 }
@@ -548,6 +556,12 @@ rerun_controller:
 			wait_ms = SUSPEND_WAIT_MS;
 			break;
 		}
+
+		if (read_voltage(hvdcp, &sesh_data->start_voltage) != 0) {
+			wait_ms = VOLTAGE_CHECK_RETRY_MS;
+			break;
+		}
+
 		new_state = HVDCP_ENTER_IDLE_WAIT;
 		wait_ms = 0;
 		break;
@@ -637,17 +651,37 @@ rerun_controller:
 			new_state = HVDCP_DONE;
 		break;
 	case HVDCP_ABANDON_WAIT:
+		if (state_data->elapsed_ms > RESET_VOLTAGE_MAX_WAIT_MS) {
+			dev_err(hvdcp->dev, "Exceeded 5V reset wait limit\n");
+			new_state = HVDCP_USBIN_RESUME_WAIT;
+			wait_ms = 0;
+			break;
+		}
+
+		ret = read_voltage(hvdcp, &voltage);
+		if (ret != 0) {
+			wait_ms = VOLTAGE_CHECK_RETRY_MS;
+			break;
+		}
+
+		delta = (voltage - sesh_data->start_voltage);
+		if ((voltage <= sesh_data->start_voltage)
+			|| delta < (HVDCP_PULSE_DELTA_UV / 2)) {
+			new_state = HVDCP_USBIN_RESUME_WAIT;
+			wait_ms = 0;
+			break;
+		}
+
 		ret = run_cmd(hvdcp, CMD_FORCE_5V, &wait_ms);
 		if (ret == -EAGAIN) {
 			/* Expecting pause state transition */
 			wait_ms = 0;
 			break;
 		}
+
 		if (ret != 0) {
 			wait_ms = hvdcp->cmd_retry_wait_ms;
-			break;
 		}
-		new_state = HVDCP_USBIN_RESUME_WAIT;
 		break;
 	default:
 		break;
