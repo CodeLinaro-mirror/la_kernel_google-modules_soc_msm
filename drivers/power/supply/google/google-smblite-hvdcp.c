@@ -5,6 +5,8 @@
 Controller state transitions illustrated below in graphviz format:
 
 	digraph {
+		note [shape=none label="Note: Every state transitions to OFF upon watch unplug,
+		but showing these transitions would cause clutter."]
 		OFF -> READY [label="HVDCP request received"]
 		READY -> USBIN_ACTIVE_WAIT [label="HVDCP functionality enabled"]
 		READY -> OFF [label="unplug"]
@@ -62,7 +64,8 @@ Controller state transitions illustrated below in graphviz format:
 #define USBIN_SUSPENDED_MAX_UA 10000
 #define HVDCP_PULSE_DELTA_UV 200000
 #define NUM_VOLTAGE_READS 15
-#define PMIC_USBIN_SUSPENDED_ICL 0
+#define PMIC_USBIN_SUSPENDED_ICL_UA 0
+#define PMIC_USBIN_LOWEST_ICL_UA 100000
 #define VBUS_MEAS_ERROR_UV 30000
 #define USBIN_PREP_WAIT_MS 200
 #define SUSPEND_WAIT_MS 50
@@ -185,6 +188,12 @@ enum abandon_type {
 	ABANDON_FORCED,	/* Simply exit state machine */
 };
 
+enum usb_icl {
+	ICL_SUSPEND,
+	ICL_LOWEST_NONZERO,
+	ICL_UNRESTRICTED,
+};
+
 static inline uint16_t get_cmd_wait(struct hvdcp *hvdcp, enum cmd cmd)
 {
 	return hvdcp->sesh_data.slow_waits
@@ -248,16 +257,24 @@ static void set_voltage_max(int no_load_voltage)
 	gvotable_cast_int_vote(election, GOOGLE_HVDCP_VOTER, max, (max != 0));
 }
 
-static int suspend_usbin(struct hvdcp *hvdcp, bool suspend)
+static int set_psy_fake_online(struct hvdcp *hvdcp, bool fake_online)
 {
-	int ret = gvotable_cast_bool_vote(hvdcp->fake_psy_online_votable,
-					  GOOGLE_HVDCP_VOTER, suspend);
-	if (ret != 0)
-		return ret;
+	return gvotable_cast_bool_vote(hvdcp->fake_psy_online_votable,
+				GOOGLE_HVDCP_VOTER, fake_online);
+}
+
+static int set_usb_icl(struct hvdcp *hvdcp, enum usb_icl icl)
+{
+	int icl_ua;
+
+	if (icl == ICL_SUSPEND)
+		icl_ua = PMIC_USBIN_SUSPENDED_ICL_UA;
+	else
+		icl_ua = PMIC_USBIN_LOWEST_ICL_UA;
 
 	return gvotable_cast_int_vote(hvdcp->usb_icl_votable,
-				GOOGLE_HVDCP_VOTER,
-				PMIC_USBIN_SUSPENDED_ICL, suspend);
+				GOOGLE_HVDCP_VOTER, icl_ua,
+				(icl != ICL_UNRESTRICTED));
 }
 
 static bool is_usbin(struct hvdcp *hvdcp, enum usbin_active_type query)
@@ -286,10 +303,10 @@ static bool is_usbin(struct hvdcp *hvdcp, enum usbin_active_type query)
 		(query == USBIN_ACTIVE) ? "active" : "suspend");
 
 	if (query == USBIN_ACTIVE)
-		return (pmic_icl != PMIC_USBIN_SUSPENDED_ICL)
+		return (pmic_icl != PMIC_USBIN_SUSPENDED_ICL_UA)
 			&& (curr_now.intval > USBIN_SUSPENDED_MAX_UA);
 
-	return (pmic_icl == PMIC_USBIN_SUSPENDED_ICL)
+	return (pmic_icl == PMIC_USBIN_SUSPENDED_ICL_UA)
 		&& (curr_now.intval <= USBIN_SUSPENDED_MAX_UA);
 }
 
@@ -380,7 +397,8 @@ static void reset_state_locked(struct hvdcp *hvdcp)
 {
 	update_state_locked(hvdcp, HVDCP_OFF);
 	alarm_try_to_cancel(&hvdcp->controller_alarm);
-	suspend_usbin(hvdcp, false);
+	set_psy_fake_online(hvdcp, false);
+	set_usb_icl(hvdcp, ICL_UNRESTRICTED);
 
 	hvdcp->sesh_data.pmic_had_boost = false;
 	hvdcp->sesh_data.boost_recovery = false;
@@ -536,6 +554,7 @@ rerun_controller:
 			wait_ms = WAIT_DISABLED;
 			break;
 		}
+		set_psy_fake_online(hvdcp, true);
 		new_state = HVDCP_USBIN_ACTIVE_WAIT;
 		wait_ms = 0;
 		break;
@@ -559,7 +578,7 @@ rerun_controller:
 		 *     dissipated, the generated heat will trip the thermal
 		 *     protection and the puck will temporarily shut down.
 		 */
-		ret = suspend_usbin(hvdcp, true);
+		ret = set_usb_icl(hvdcp, ICL_SUSPEND);
 		if (ret == 0)
 			new_state = HVDCP_USBIN_SUSPEND_WAIT;
 		wait_ms = SUSPEND_WAIT_MS;
@@ -684,23 +703,31 @@ rerun_controller:
 		new_state = HVDCP_USBIN_RESUME_WAIT;
 		break;
 	case HVDCP_USBIN_RESUME_WAIT:
-		ret = suspend_usbin(hvdcp, false);
+		if (sesh_data->abandon || !sesh_data->boost_recovery)
+			ret = set_usb_icl(hvdcp, ICL_UNRESTRICTED);
+		else
+			ret = set_usb_icl(hvdcp, ICL_LOWEST_NONZERO);
+
 		if (ret != 0) {
 			wait_ms = SUSPEND_WAIT_MS;
 			break;
 		}
-		if (sesh_data->abandon)
+		if (sesh_data->abandon) {
+			set_psy_fake_online(hvdcp, false);
 			new_state = HVDCP_ABANDONED;
-		else if (sesh_data->boost_recovery) {
+		} else if (sesh_data->boost_recovery) {
+			/* Keep faking psy online to avoid charge UX toggle */
+
 			new_state = HVDCP_USBIN_ACTIVE_WAIT;
 			/*
 			 * The only state transition here that requires more
 			 * controller work
 			 */
 			wait_ms = 0;
-		}
-		else
+		} else {
+			set_psy_fake_online(hvdcp, false);
 			new_state = HVDCP_DONE;
+		}
 		break;
 	case HVDCP_ABANDON_VIA_5V:
 		ret = read_voltage(hvdcp, &voltage);
