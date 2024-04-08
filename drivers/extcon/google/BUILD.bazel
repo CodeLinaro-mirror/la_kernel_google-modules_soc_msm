@@ -6,11 +6,11 @@ load(
 )
 
 ddk_module(
-    name = "usb_shim",
+    name = "extcon-shim",
     srcs = [
-        "google-extcon-usb-shim.c",
+        "google-extcon-shim.c",
     ],
-    out = "google-extcon-usb-shim.ko",
+    out = "google-extcon-shim.ko",
     kernel_build = "//private/google-modules/soc/msm:msm_kernel_build",
     visibility = [
         "//private/devices/google:__subpackages__",

@@ -6,7 +6,7 @@ eud.ko
 dwc3-msm.ko
 phy-generic.ko
 phy-msm-snps-hs.ko
-google-extcon-usb-shim.ko
+google-extcon-shim.ko
 qpnp-smblite-main.ko
 qti-qbg-main.ko
 gvotable.ko
