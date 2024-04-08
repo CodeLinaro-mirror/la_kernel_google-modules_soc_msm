@@ -29,13 +29,18 @@ Controller state transitions illustrated below in graphviz format:
 		PAUSE -> ENTER_IDLE_WAIT [label="PMIC boost=0\n&& previous state=ENTER_IDLE_WAIT", fontcolor=navy, color=navy]
 		PAUSE -> NEGOTIATION [label="PMIC boost=0\n&& previous state=NEGOTIATION", fontcolor=navy, color=navy]
 
-		USBIN_SUSPEND_WAIT -> ABANDON_WAIT [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
-		ENTER_IDLE_WAIT -> ABANDON_WAIT [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
-		NEGOTIATION -> ABANDON_WAIT [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
-		SETTLE_MONITOR -> ABANDON_WAIT [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
+		USBIN_SUSPEND_WAIT -> USBIN_RESUME_WAIT [label="Forced abandon timeout reached", fontcolor=red, color=red]
+		ENTER_IDLE_WAIT -> USBIN_RESUME_WAIT [label="Forced abandon timeout reached", fontcolor=red, color=red]
+		NEGOTIATION -> USBIN_RESUME_WAIT [label="Forced abandon timeout reached", fontcolor=red, color=red]
+		SETTLE_MONITOR -> USBIN_RESUME_WAIT [label="Forced abandon timeout reached", fontcolor=red, color=red]
 
-		ABANDON_WAIT -> USBIN_RESUME_WAIT [label="Abandon command sent", fontcolor=maroon, color=maroon]
-		ABANDON_WAIT -> PAUSE [label="PMIC boost=1", fontcolor=teal, color=teal]
+		USBIN_SUSPEND_WAIT -> ABANDON_VIA_5V [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
+		ENTER_IDLE_WAIT -> ABANDON_VIA_5V [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
+		NEGOTIATION -> ABANDON_VIA_5V [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
+		SETTLE_MONITOR -> ABANDON_VIA_5V [label="Abandon timeout reached", fontcolor=maroon, color=maroon]
+
+		ABANDON_VIA_5V -> USBIN_RESUME_WAIT [label="Abandon command sent || Forced abandon timeout", fontcolor=red, color=red]
+		ABANDON_VIA_5V -> PAUSE [label="PMIC boost=1", fontcolor=teal, color=teal]
 		ABANDONED -> OFF [label="unplug"]
 	}
 */
@@ -68,7 +73,6 @@ Controller state transitions illustrated below in graphviz format:
 #define WAIT_DISABLED U32_MAX
 #define BOOST_DISABLE_HOLDOFF_MS 250
 #define ABANDON_SWITCH_WAIT_MS 200
-#define RESET_VOLTAGE_MAX_WAIT_MS 6000
 
 #define STATES \
 	X(OFF) \
@@ -81,7 +85,7 @@ Controller state transitions illustrated below in graphviz format:
 	X(SETTLE_MONITOR) \
 	X(USBIN_RESUME_WAIT) \
 	X(DONE) \
-	X(ABANDON_WAIT) \
+	X(ABANDON_VIA_5V) \
 	X(ABANDONED)
 
 #define CMDS \
@@ -165,7 +169,8 @@ struct hvdcp {
 	u16 cmd_retry_wait_ms;
 	u16 settle_monitor_ms;
 	u32 voltage_ceiling;
-	u32 abandon_timeout_ms;
+	u32 abandon_via_5v_timeout_ms;
+	u32 forced_abandon_timeout_ms;
 	bool enabled;
 	struct device *dev;
 	struct power_supply *shim_psy;
@@ -177,6 +182,11 @@ struct hvdcp {
 enum usbin_active_type {
 	USBIN_ACTIVE,
 	USBIN_SUSPENDED,
+};
+
+enum abandon_type {
+	ABANDON_VIA_5V,	/* Use the QC3.0 5V command before bailing */
+	ABANDON_FORCED,	/* Simply exit state machine */
 };
 
 static inline uint16_t get_cmd_wait(struct hvdcp *hvdcp, enum cmd cmd)
@@ -390,10 +400,10 @@ static bool is_pausable_state(enum hvdcp_state state)
 {
 	return (state == HVDCP_ENTER_IDLE_WAIT)
 		|| (state == HVDCP_NEGOTIATION)
-		|| (state == HVDCP_ABANDON_WAIT);
+		|| (state == HVDCP_ABANDON_VIA_5V);
 }
 
-static bool is_active_state(enum hvdcp_state state)
+static bool is_state_relevant_for_abandon_via_5v(enum hvdcp_state state)
 {
 	switch (state) {
 	case HVDCP_USBIN_SUSPEND_WAIT:
@@ -406,13 +416,27 @@ static bool is_active_state(enum hvdcp_state state)
 	}
 }
 
-static unsigned int time_active_ms_locked(struct session_data *sesh_data) {
+static bool is_state_relevant_for_forced_abandon(enum hvdcp_state state)
+{
+	return is_state_relevant_for_abandon_via_5v(state)
+		|| (state == HVDCP_ABANDON_VIA_5V);
+}
+
+static unsigned int accumulated_time_towards_abandon(struct session_data *data,
+						enum abandon_type type)
+{
 	unsigned int total = 0;
 	enum hvdcp_state x;
 
 	for (x = HVDCP_OFF; x < NUM_HVDCP_STATES; x++) {
-		if (is_active_state(x))
-			total += sesh_data->total_elapsed_ms[x];
+		bool relevant = (type == ABANDON_VIA_5V)
+				&& is_state_relevant_for_abandon_via_5v(x);
+
+		relevant |= ((type == ABANDON_FORCED)
+				&& is_state_relevant_for_forced_abandon(x));
+
+		if (relevant)
+			total += data->total_elapsed_ms[x];
 	}
 
 	return total;
@@ -433,6 +457,7 @@ static void controller_work(struct work_struct *work)
 	unsigned int waited_dur_ms;
 	ktime_t now;
 	bool is_boost_en;
+	unsigned int active_time;
 	bool past_abandon_timeout;
 
 rerun_controller:
@@ -455,20 +480,34 @@ rerun_controller:
 
 	new_state = hvdcp->state;
 
-	dev_dbg(hvdcp->dev, "Total active time: %u\n",
-		time_active_ms_locked(&hvdcp->sesh_data));
-
-	past_abandon_timeout =
-		time_active_ms_locked(&hvdcp->sesh_data) > hvdcp->abandon_timeout_ms;
-
-	if (!sesh_data->abandon && past_abandon_timeout
-		&& is_active_state(hvdcp->state)) {
-		dev_dbg(hvdcp->dev, "Abandoning!\n");
+	active_time = accumulated_time_towards_abandon(&hvdcp->sesh_data,
+						ABANDON_FORCED);
+	dev_dbg(hvdcp->dev, "Accumulated time (forced abandon): %u\n",
+		active_time);
+	past_abandon_timeout = active_time > hvdcp->forced_abandon_timeout_ms;
+	if (past_abandon_timeout
+		&& is_state_relevant_for_forced_abandon(hvdcp->state)) {
+		dev_err(hvdcp->dev, "Force abandon!\n");
 		sesh_data->abandon = true;
-		new_state = HVDCP_ABANDON_WAIT;
-		wait_ms = ABANDON_SWITCH_WAIT_MS;
+		new_state = HVDCP_USBIN_RESUME_WAIT;
+		wait_ms = 0;
 		goto out;
 	}
+
+	active_time = accumulated_time_towards_abandon(&hvdcp->sesh_data,
+						ABANDON_VIA_5V);
+	dev_dbg(hvdcp->dev, "Accumulated time (abandon via 5V): %u\n",
+		active_time);
+	past_abandon_timeout = active_time > hvdcp->abandon_via_5v_timeout_ms;
+	if (past_abandon_timeout
+		&& is_state_relevant_for_abandon_via_5v(hvdcp->state)) {
+		dev_err(hvdcp->dev, "Abandon via 5V\n");
+		sesh_data->abandon = true;
+		new_state = HVDCP_ABANDON_VIA_5V;
+		wait_ms = 0;
+		goto out;
+	}
+
 
 	if (is_boost_en) {
 		dev_dbg(hvdcp->dev, "Boost detected, pausing\n");
@@ -650,14 +689,7 @@ rerun_controller:
 		else
 			new_state = HVDCP_DONE;
 		break;
-	case HVDCP_ABANDON_WAIT:
-		if (state_data->elapsed_ms > RESET_VOLTAGE_MAX_WAIT_MS) {
-			dev_err(hvdcp->dev, "Exceeded 5V reset wait limit\n");
-			new_state = HVDCP_USBIN_RESUME_WAIT;
-			wait_ms = 0;
-			break;
-		}
-
+	case HVDCP_ABANDON_VIA_5V:
 		ret = read_voltage(hvdcp, &voltage);
 		if (ret != 0) {
 			wait_ms = VOLTAGE_CHECK_RETRY_MS;
@@ -678,7 +710,6 @@ rerun_controller:
 			wait_ms = 0;
 			break;
 		}
-
 		if (ret != 0) {
 			wait_ms = hvdcp->cmd_retry_wait_ms;
 		}
@@ -965,7 +996,8 @@ static int hvdcp_probe(struct platform_device *pdev)
 	hvdcp->settle_monitor_ms = 6000;
 
 	hvdcp->voltage_ceiling = 5500000;
-	hvdcp->abandon_timeout_ms = 60000;
+	hvdcp->abandon_via_5v_timeout_ms = 60000;
+	hvdcp->forced_abandon_timeout_ms = 66000;
 
 	reset_state_locked(hvdcp);
 
