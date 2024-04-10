@@ -136,6 +136,7 @@
 	extcon_usb_shim: extcon_usb_shim {
 		compatible = "google,extcon-usb-shim";
 		extcon = <&pm5100_charger>;
+		google,force-disabled-at-init;
 	};
 
 	google_hvdcp: google,hvdcp {

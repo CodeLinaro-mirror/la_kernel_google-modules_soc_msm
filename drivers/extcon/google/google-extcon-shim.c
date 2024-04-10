@@ -10,15 +10,6 @@
 #include <linux/platform_device.h>
 #include <linux/types.h>
 
-static bool usb_force_disable_boot = false;
-module_param(usb_force_disable_boot, bool, 0);
-MODULE_PARM_DESC(usb_force_disable_boot,
-		"Boot setting for whether extcon events are forwarded to " \
-		"the destination. This can then be changed at runtime.\n" \
-		"0/1 correspond to extcon forwarding / extcon blocking .\n" \
-		"Note: Effect of this parameter is guarded by the dt " \
-		"property 'usb-gate-supported'.\n");
-
 static const unsigned int supported_cables[] = {
 	EXTCON_USB,
 	EXTCON_NONE /* sentinel */
@@ -248,17 +239,21 @@ static void setup_gating_enabled(struct extcon_usb_shim *shim)
 {
 	struct device *dev = shim->dev;
 	struct device_node *node = dev->of_node;
+	bool start_force_disabled;
 
 	shim->usb_gate_support =
 		of_property_read_bool(node, "usb-gate-supported");
 
+	start_force_disabled =
+		of_property_read_bool(node, "google,force-disabled-at-init");
+
 	shim->usb_force_disable =
-		shim->usb_gate_support && usb_force_disable_boot;
+		shim->usb_gate_support && start_force_disabled;
 
 	dev_info(dev, "USB force-disable:%u changeable:%u (dt-support:%u " \
-			"disable-param:0x%u)\n",
+			"start-force-disabled:%u)\n",
 		shim->usb_force_disable, shim->usb_gate_support,
-		shim->usb_gate_support, usb_force_disable_boot);
+		shim->usb_gate_support, start_force_disabled);
 }
 
 static int extcon_usb_shim_probe(struct platform_device *pdev)
