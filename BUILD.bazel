@@ -52,6 +52,7 @@ filegroup(
         ],
     ) + [
         "//private/google-modules/bms/misc:bms-misc.kconfig",
+        "//private/google-modules/nanohub:nanohub.kconfig",
     ],
     visibility = [
         "//private/devices/google:__subpackages__",
