@@ -15,7 +15,7 @@ static const unsigned int supported_cables[] = {
 	EXTCON_NONE /* sentinel */
 };
 
-struct extcon_usb_shim {
+struct extcon_shim {
 	struct mutex lock;
 	struct device *dev;
 	struct extcon_dev *extcon;
@@ -27,31 +27,32 @@ struct extcon_usb_shim {
 
 	bool supplier_connected;
 
-	/* Whether the USB PHY will be force disabled */
-	bool usb_force_disable;
+	/* Always indicate no connection present */
+	bool conn_force_disable;
 
 	bool spoof_connected;
 };
 
-static void update(struct extcon_usb_shim *shim, bool *state, bool newval)
+static void update(struct extcon_shim *shim, bool *state, bool newval)
 {
 	union extcon_property_value prop;
-	bool usb_on;
+	bool report_connected;
 
 	mutex_lock(&shim->lock);
 	if (state)
 		*state = newval;
 
-	usb_on = shim->supplier_connected && !shim->usb_force_disable;
-	usb_on |= !!shim->spoof_connected;
+	report_connected = shim->supplier_connected
+			&& !shim->conn_force_disable;
+	report_connected |= !!shim->spoof_connected;
 
-	if (usb_on) {
+	if (report_connected) {
 		prop.intval = false;
 		extcon_set_property(shim->extcon, EXTCON_USB,
 				EXTCON_PROP_USB_SS, prop);
 	}
 
-	extcon_set_state_sync(shim->extcon, EXTCON_USB, usb_on);
+	extcon_set_state_sync(shim->extcon, EXTCON_USB, report_connected);
 
 	mutex_unlock(&shim->lock);
 }
@@ -59,8 +60,8 @@ static void update(struct extcon_usb_shim *shim, bool *state, bool newval)
 static int supplier_change(struct notifier_block *notifier,
 			unsigned long supplier_connected, void *unused)
 {
-	struct extcon_usb_shim *shim = container_of(notifier,
-						struct extcon_usb_shim,
+	struct extcon_shim *shim = container_of(notifier,
+						struct extcon_shim,
 						supplier_notifier);
 
 	update(shim, &shim->supplier_connected, supplier_connected);
@@ -74,7 +75,7 @@ static ssize_t force_disable_store(struct device *dev,
 {
 	struct platform_device *pdev = container_of(dev,
 						struct platform_device, dev);
-	struct extcon_usb_shim *shim = platform_get_drvdata(pdev);
+	struct extcon_shim *shim = platform_get_drvdata(pdev);
 	bool force_disable;
 	int ret;
 
@@ -83,7 +84,7 @@ static ssize_t force_disable_store(struct device *dev,
 		return ret;
 	}
 
-	update(shim, &shim->usb_force_disable, force_disable);
+	update(shim, &shim->conn_force_disable, force_disable);
 
 	return count;
 }
@@ -93,9 +94,9 @@ static ssize_t force_disable_show(struct device *dev,
 {
 	struct platform_device *pdev = container_of(dev,
 						struct platform_device, dev);
-	struct extcon_usb_shim *shim = platform_get_drvdata(pdev);
+	struct extcon_shim *shim = platform_get_drvdata(pdev);
 
-	return scnprintf(buf, PAGE_SIZE, "%u\n", shim->usb_force_disable);
+	return scnprintf(buf, PAGE_SIZE, "%u\n", shim->conn_force_disable);
 }
 
 static const DEVICE_ATTR_RW(force_disable);
@@ -106,7 +107,7 @@ static ssize_t spoof_connected_store(struct device *dev,
 {
 	struct platform_device *pdev = container_of(dev,
 						struct platform_device, dev);
-	struct extcon_usb_shim *shim = platform_get_drvdata(pdev);
+	struct extcon_shim *shim = platform_get_drvdata(pdev);
 	bool spoof_connected;
 	int ret;
 
@@ -125,14 +126,14 @@ static ssize_t spoof_connected_show(struct device *dev,
 {
 	struct platform_device *pdev = container_of(dev,
 						struct platform_device, dev);
-	struct extcon_usb_shim *shim = platform_get_drvdata(pdev);
+	struct extcon_shim *shim = platform_get_drvdata(pdev);
 
 	return scnprintf(buf, PAGE_SIZE, "%u\n", shim->spoof_connected);
 }
 
 static const DEVICE_ATTR_RW(spoof_connected);
 
-static int supplier_notification_setup(struct extcon_usb_shim *shim)
+static int supplier_notification_setup(struct extcon_shim *shim)
 {
 	struct device *dev = shim->dev;
 	struct device_node *node = dev->of_node;
@@ -169,7 +170,7 @@ static int supplier_notification_setup(struct extcon_usb_shim *shim)
 	return ret;
 }
 
-static int setup_own_extcon(struct extcon_usb_shim *shim)
+static int setup_own_extcon(struct extcon_shim *shim)
 {
 	struct device *dev = shim->dev;
 	int ret = 0;
@@ -194,7 +195,7 @@ static int setup_own_extcon(struct extcon_usb_shim *shim)
 	return ret;
 }
 
-static int setup_sysfs(struct extcon_usb_shim *shim)
+static int setup_sysfs(struct extcon_shim *shim)
 {
 	struct device *dev = shim->dev;
 	int ret;
@@ -220,13 +221,13 @@ static int setup_sysfs(struct extcon_usb_shim *shim)
 	return ret;
 }
 
-static void teardown_sysfs(struct extcon_usb_shim *shim)
+static void teardown_sysfs(struct extcon_shim *shim)
 {
 	device_remove_file(shim->dev, &dev_attr_force_disable);
 	device_remove_file(shim->dev, &dev_attr_spoof_connected);
 }
 
-static void setup_force_disabled_at_init(struct extcon_usb_shim *shim)
+static void setup_force_disabled_at_init(struct extcon_shim *shim)
 {
 	struct device *dev = shim->dev;
 	struct device_node *node = dev->of_node;
@@ -235,14 +236,14 @@ static void setup_force_disabled_at_init(struct extcon_usb_shim *shim)
 	start_force_disabled =
 		of_property_read_bool(node, "google,force-disabled-at-init");
 
-	shim->usb_force_disable = start_force_disabled;
+	shim->conn_force_disable = start_force_disabled;
 
-	dev_info(dev, "USB start-force-disabled:%u\n", start_force_disabled);
+	dev_info(dev, "Shim start force disabled:%u\n", start_force_disabled);
 }
 
-static int extcon_usb_shim_probe(struct platform_device *pdev)
+static int extcon_shim_probe(struct platform_device *pdev)
 {
-	struct extcon_usb_shim *shim;
+	struct extcon_shim *shim;
 	int ret = 0;
 
 
@@ -264,8 +265,8 @@ static int extcon_usb_shim_probe(struct platform_device *pdev)
 	ret = supplier_notification_setup(shim);
 	if (ret < 0) {
 		/*
-		 * Spoof the connection so that the USB PHY will turn on and
-		 * facilitate debug.
+		 * Spoof the connection so that this path turns on to facilitate
+		 * debug.
 		 */
 		dev_err(shim->dev,
 			"Supplier notification setup failed: %d\n", ret);
@@ -285,9 +286,9 @@ static int extcon_usb_shim_probe(struct platform_device *pdev)
 	return 0;
 }
 
-static int extcon_usb_shim_remove(struct platform_device *pdev)
+static int extcon_shim_remove(struct platform_device *pdev)
 {
-	struct extcon_usb_shim *shim = platform_get_drvdata(pdev);
+	struct extcon_shim *shim = platform_get_drvdata(pdev);
 
 	teardown_sysfs(shim);
 	mutex_destroy(&shim->lock);
@@ -296,22 +297,22 @@ static int extcon_usb_shim_remove(struct platform_device *pdev)
 }
 
 static const struct of_device_id match_table[] = {
-	{ .compatible = "google,extcon-usb-shim" },
+	{ .compatible = "google,extcon-shim" },
 	{ /* sentinel */ }
 };
 
 MODULE_DEVICE_TABLE(of, match_table);
 
-static struct platform_driver extcon_usb_shim = {
+static struct platform_driver extcon_shim = {
 	.driver	= {
-		.name = "extcon-usb-shim",
+		.name = "extcon-shim",
 		.of_match_table	= of_match_ptr(match_table),
 		.pm = NULL,
 	},
-	.probe		= extcon_usb_shim_probe,
-	.remove		= extcon_usb_shim_remove,
+	.probe		= extcon_shim_probe,
+	.remove		= extcon_shim_remove,
 };
-module_platform_driver(extcon_usb_shim);
+module_platform_driver(extcon_shim);
 
-MODULE_DESCRIPTION("USB extcon shim");
+MODULE_DESCRIPTION("Extcon shim");
 MODULE_LICENSE("GPL v2");
