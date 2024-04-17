@@ -35,8 +35,6 @@
 	sensorhub: sensorhub@0 {
 		compatible = "nanohub";
 		reg = <0>;
-		spi-cpol;
-		spi-cpha;
 		spi-max-frequency = <33333333>;
 		sensorhub,nreset-gpio = <&pm5100_gpios 6 0>;
 		sensorhub,boot0-gpio = <&tlmm 32 0>;
