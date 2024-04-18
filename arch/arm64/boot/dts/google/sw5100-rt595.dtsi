@@ -6,6 +6,7 @@
 #include <dt-bindings/iio/qti_power_supply_iio.h>
 #include <dt-bindings/clock/qcom,rpmcc.h>
 #include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/extcon/google,extcon-shim.h>
 
 &sdhc_1 {
 	status = "ok";
@@ -133,9 +134,11 @@
 		google,bd-temp-dry-run;
 	};
 
-	extcon_usb_shim: extcon_usb_shim {
-		compatible = "google,extcon-usb-shim";
-		extcon = <&pm5100_charger>;
+	extcon_usb_shim: google,extcon-usb-shim {
+		compatible = "google,extcon-shim";
+		google,connection-type = <CONN_USB_2_0>;
+		google,supplier-connection-type = <CONN_USB_2_0>;
+		google,supplier-extcon = <&pm5100_charger>;
 		google,force-disabled-at-init;
 	};
 

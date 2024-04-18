@@ -16,6 +16,7 @@ ddk_module(
         "//private/devices/google:__subpackages__",
     ],
     deps = [
+        "//private/google-modules/soc/msm:sw5100.dt-bindings-headers",
         "//private/msm-google:all_headers_aarch64",
     ],
 )
