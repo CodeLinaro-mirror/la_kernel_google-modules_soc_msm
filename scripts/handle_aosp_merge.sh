@@ -12,25 +12,20 @@ MERGE_BUG=${MERGE_BUG:-"NA"}
 # GKI boot image build-id
 BOOT_IMAGE_BUILDID=${BOOT_IMAGE_BUILDID:-}
 
-# Default fetch signed boot image
-USE_UNSIGNED_USER_IMG=${USE_UNSIGNED_USER_IMG:-0}
-
 # GKI Kernel Branch (on aosp gerrit)
-AOSP_BRANCH=${AOSP_BRANCH:-"android13-5.15"}
+AOSP_BRANCH=${AOSP_BRANCH:-"android14-5.15"}
 
 # Kernel Manifest
-KERNEL_MANIFEST=${KERNEL_MANIFEST:-"android13-msm-pixelwatch-5.15"}
+KERNEL_MANIFEST=${KERNEL_MANIFEST:-"android14-msm-pixelwatch-5.15"}
 
 # Whether or not to push commits to gerrit
 PUSH=${PUSH:-0}
 
-# The branch to push prebuilts updates to. The android13-msm-pixelwatch-5.15
-# branch is used for both the android 13 and android 14 manifests, so
-# let it default to android13-msm-pixelwatch-5.15.
-PREBUILTS_BRANCH=${PREBUILTS_BRANCH:-"android13-msm-pixelwatch-5.15"}
+# The branch to push prebuilts updates to.
+PREBUILTS_BRANCH=${PREBUILTS_BRANCH:-"android14-msm-pixelwatch-5.15"}
 
 # Gerrit Topic e.g.:
-# WK10_AOSP_MERGE_android13-msm-pixelwatch-5.15_AND_android13-5.15
+# WK10_AOSP_MERGE_android14-msm-pixelwatch-5.15_AND_android14-5.15
 TOPIC=${TOPIC:-WK`date +%U`_AOSP_MERGE_${KERNEL_MANIFEST}_AND_${AOSP_BRANCH}}
 
 DEVICE_KERNEL_DIR=${DEVICE_KERNEL_DIR:-"private/msm-google"}
@@ -46,7 +41,7 @@ AOSP_COMMIT_INFO=""
 
 readonly MANIFEST_DIR=".repo/manifests"
 readonly DEVICE_BAZELRC_DIR="private/google-modules/soc/msm"
-readonly PREBUILTS_DIR=$($BAZEL_BUILD && echo "${DEVICE_BAZELRC_DIR}" || echo "prebuilts/boot-artifacts")
+readonly PREBUILTS_DIR="${DEVICE_BAZELRC_DIR}"
 
 #-----------------------------------------------------------------------
 # Reset color
@@ -73,26 +68,15 @@ function usage() {
     PUSH:                   Optional: Whether or not to automatically push generated commits
                             to gerrit for review. This is set to 0 by default.
     MERGE_BUG:              Optional: The bug number associated with this merge.
-    USE_UNSIGNED_USER_IMG:  Optional: Set this to 1 only if you need an unsigned
-                            (not certified) boot.img.
 
-   Sample invocation for an unsigned boot.img:
-
-   MERGE_BUG=261218518 BOOT_IMAGE_BUILDID=9717922 \\
-   AOSP_BRANCH=android13-5.15 \\
-   KERNEL_MANIFEST=android13-msm-pixelwatch-5.15 \\
-   USE_UNSIGNED_USER_IMG=1 $0
-
-   Sample invocation for a signed boot.img:
+   Sample invocation:
 
    MERGE_BUG=261218518 BOOT_IMAGE_BUILDID=9611439 \\
-   AOSP_BRANCH=android13-5.15-2023-02 \\
-   KERNEL_MANIFEST=android13-msm-pixelwatch-5.15 $0
+   AOSP_BRANCH=android14-5.15-2023-02 \\
+   KERNEL_MANIFEST=android14-msm-pixelwatch-5.15 $0
 
    Note:
-     1. Signed images are only available on release builds on release branches.
-
-     2. You can set PUSH=1 when invoking $0 to automatically push the generated commits
+     1. You can set PUSH=1 when invoking $0 to automatically push the generated commits
      to gerrit for review.
 EOF
 }
@@ -244,38 +228,19 @@ function merge_aosp_to_device_kernel() {
 }
 
 function update_gki_prebuilts() {
-  if $BAZEL_BUILD; then
-    local current_build_id
-    local merge_msg=$(printf "Update the GKI prebuilt build ID to ab/${BOOT_IMAGE_BUILDID}\n\nUse GKI prebuilt binaries from ab/${BOOT_IMAGE_BUILDID}\n\nBug: ${MERGE_BUG}")
+  local current_build_id
+  local merge_msg=$(printf "Update the GKI prebuilt build ID to ab/${BOOT_IMAGE_BUILDID}\n\nUse GKI prebuilt binaries from ab/${BOOT_IMAGE_BUILDID}\n\nBug: ${MERGE_BUG}")
 
-    echo -e "\n${Yellow}Updating GKI prebuilts ID to ab/${BOOT_IMAGE_BUILDID} in top-level device.bazelrc file ...${Color_Off}"
+  echo -e "\n${Yellow}Updating GKI prebuilts ID to ab/${BOOT_IMAGE_BUILDID} in top-level device.bazelrc file ...${Color_Off}"
 
-    pushd ${CUR_DIR}/${PREBUILTS_DIR} > /dev/null
+  pushd ${CUR_DIR}/${PREBUILTS_DIR} > /dev/null
 
-    current_build_id=$(grep -e "gki_prebuilts=[0-9]*" device.bazelrc | grep -oe "[0-9]*")
+  current_build_id=$(grep -e "gki_prebuilts=[0-9]*" device.bazelrc | grep -oe "[0-9]*")
 
-    sed -i "s/${current_build_id}/${BOOT_IMAGE_BUILDID}/" device.bazelrc
+  sed -i "s/${current_build_id}/${BOOT_IMAGE_BUILDID}/" device.bazelrc
 
-    git add device.bazelrc
-    git commit --quiet -s -m "${merge_msg}"
-  else
-    local download_script_args="-b ${BOOT_IMAGE_BUILDID} "
-    local merge_msg
-
-    echo -e "\n${Yellow}Downloading GKI prebuilts ${BOOT_IMAGE_BUILDID} with SHA ${REV_NEW_AOSP} ...${Color_Off}"
-
-    if [[ "${USE_UNSIGNED_USER_IMG}" = "1" ]]; then
-      download_script_args+="-u "
-    fi
-
-    ${SCRIPTS_DIR}/download_gki.sh ${download_script_args}
-    exit_if_error $? "Unable to download GKI binaries"
-
-    pushd ${CUR_DIR}/${PREBUILTS_DIR} > /dev/null
-
-    merge_msg=$(git log --pretty='%B' -1 | sed "s/Change-Id/Bug: ${MERGE_BUG}\nChange-Id/")
-    git commit --amend --quiet -s --no-edit -m "${merge_msg}"
-  fi
+  git add device.bazelrc
+  git commit --quiet -s -m "${merge_msg}"
 
   if [[ $PUSH -eq 1 ]]; then
     echo -e "\n${Yellow}Pushing updates to GKI prebuilts${Color_Off}"

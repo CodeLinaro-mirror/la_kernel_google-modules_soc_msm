@@ -353,7 +353,7 @@ def define_sw5100_pixel_watch(
         name = "build.config.sw5100_{}.generated".format(device_name),
         srcs = [
             # do not sort
-            "//private/google-modules/soc/msm:build.config.sw5100_bazel",
+            "//private/google-modules/soc/msm:build.config.sw5100",
             "//{}:build.config.common".format(KERNEL_DIR),
             "//{}:build.config.aarch64".format(KERNEL_DIR),
             device_build_config,

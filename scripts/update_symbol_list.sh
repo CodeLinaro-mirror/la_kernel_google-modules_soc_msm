@@ -10,12 +10,8 @@ readonly GKI_KERNEL_DIR="common"
 readonly GKI_KERNEL_REMOTE="aosp"
 readonly GKI_KERNEL_BRANCH=$(. ${GKI_KERNEL_DIR}/build.config.constants && echo ${BRANCH})
 readonly DEVICE_KERNEL_DIR="private/msm-google"
-readonly SYMBOL_LIST=$($BAZEL_BUILD && echo "android/abi_gki_aarch64_pixel_watch" || echo "android/abi_gki_aarch64_general")
-readonly SYMBOL_LIST_NAME=$($BAZEL_BUILD && echo "Pixel Watch" || echo "general")
-readonly OUT_DIR="out/${GKI_KERNEL_BRANCH}"
-readonly DIST_DIR=${OUT_DIR}/dist
-readonly VMLINUX_TMP=${OUT_DIR}/private/vmlinux
-readonly GKI_MODULES_LIST="android/gki_aarch64_modules"
+readonly SYMBOL_LIST="android/abi_gki_aarch64_pixel_watch"
+readonly SYMBOL_LIST_NAME="Pixel Watch"
 PREPARE_AOSP_SYMLIST="0"
 BUG=""
 COMMIT_TEXT=""
@@ -33,7 +29,7 @@ EOF
 # Add a trap to remove the temporary vmlinux in case of an error occurs before
 # we finish.
 function cleanup_trap() {
-  rm -f ${VMLINUX_TMP} ${COMMIT_TEXT}
+  rm -f ${COMMIT_TEXT}
   exit $1
 }
 trap 'cleanup_trap' EXIT
@@ -99,15 +95,10 @@ EOF
 }
 
 function update_aosp_symlist() {
-  if $BAZEL_BUILD; then
-    local config_parameters="--config=fast --config=${DEVICE_NAME}"
-    local build_target="//private/devices/google/${DEVICE_NAME}:sw5100_${DEVICE_NAME}_abi_update_symbol_list"
+  local config_parameters="--config=fast --config=${DEVICE_NAME}"
+  local build_target="//private/devices/google/${DEVICE_NAME}:sw5100_${DEVICE_NAME}_abi_update_symbol_list"
 
-    tools/bazel run ${config_parameters} ${build_target}
-  else
-    build_kernel_binaries "$@"
-    extract_device_symbols 1 "${GKI_KERNEL_DIR}/${SYMBOL_LIST}"
-  fi
+  tools/bazel run ${config_parameters} ${build_target}
 
   echo "========================================================"
   echo " The symbol list has been updated locally in ${GKI_KERNEL_DIR}/."
@@ -115,61 +106,8 @@ function update_aosp_symlist() {
   echo " the new symbol(s) are merged."
 }
 
-# Extract the kernel module symbols.
-#
-# $1 Specifies if --additions-only should be used
-# $2 The symbol list to update/create
-function extract_device_symbols {
-  local clang_version=$(. ${DEVICE_KERNEL_DIR}/build.config.constants && \
-    echo $CLANG_VERSION)
-  local clang_prebuilt_bin=prebuilts/clang/host/linux-x86/clang-${clang_version}/bin
-  local device_kernel_out_dir=${OUT_DIR}/private/
-  local additions_only=$1
-  local symbol_list=$2
-
-  if [[ "${additions_only}" != "0" ]]; then
-    ADD_ONLY_FLAG="--additions-only"
-  fi
-
-  echo "========================================================"
-  echo " Extracting symbols and updating the symbol list"
-
-  # Need to copy over the vmlinux to be under the same directory as we point
-  # extract_symbols to.
-  cp ${DIST_DIR}/vmlinux ${VMLINUX_TMP}
-
-  if ! [[ -f "${symbol_list}" ]]; then
-    touch ${symbol_list}
-  fi
-
-  PATH=${PATH}:${clang_prebuilt_bin}
-  build/abi/extract_symbols              \
-      --symbol-list ${symbol_list} \
-      --skip-module-grouping             \
-      ${ADD_ONLY_FLAG}                   \
-      --gki-modules ${DIST_DIR}/$(basename ${GKI_MODULES_LIST}) \
-      ${device_kernel_out_dir}
-  exit_if_error $? "Failed to extract symbols!"
-
-  rm -f ${VMLINUX_TMP}
-}
-
-# Build the GKI kernel and device kernel modules with symbol trimming and KMI
-# enforcement disabled. This ensures that the binaries can be built without
-# newly exported symbols being present in a symbol list.
-function build_kernel_binaries() {
-  SKIP_MRPROPER=1 \
-  BUILD_KERNEL=1 \
-  TRIM_NONLISTED_KMI=0 \
-  KMI_SYMBOL_LIST_STRICT_MODE=0 \
-  DEVICE_KERNEL_BUILD_CONFIG="${DEVICE_KERNEL_BUILD_CONFIG}" \
-  private/google-modules/soc/msm/scripts/build_mixed.sh "$@"
-  exit_if_error $? "Failed to create mixed build"
-}
-
 function read_args() {
   local next
-  local device_name
 
   while [[ $# -gt 0 ]]; do
     next="$1"
@@ -184,12 +122,7 @@ function read_args() {
         shift
         ;;
       -d|--device)
-        device_name="$2"
-        DEVICE_KERNEL_BUILD_CONFIG="private/devices/google/${device_name}/build.config.${device_name}"
-        if ! [[ -f "${DEVICE_KERNEL_BUILD_CONFIG}" ]]; then
-          exit_if_error 1 "${device_name} not supported; ${DEVICE_KERNEL_BUILD_CONFIG} not found"
-        fi
-        readonly DEVICE_NAME="${device_name}"
+        readonly DEVICE_NAME="$2"
         shift
         ;;
       -h|--help)
@@ -203,7 +136,7 @@ function read_args() {
     shift
   done
 
-  if [[ -z "${DEVICE_KERNEL_BUILD_CONFIG}" ]]; then
+  if [[ -z "${DEVICE_NAME}" ]]; then
     echo "ERROR: --device is a required argument" >&2
     usage
     exit 1

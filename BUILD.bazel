@@ -89,7 +89,7 @@ label_flag(
 # subpackages in private/devices/google.
 exports_files(
     [
-        "build.config.sw5100_bazel",
+        "build.config.sw5100",
         "system_dlkm.props.sw5100",
         "vendor_dlkm.blocklist.monaco",
         "vendor_dlkm_modules.sw5100",
