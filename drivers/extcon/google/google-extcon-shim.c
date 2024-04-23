@@ -24,7 +24,6 @@ struct extcon_usb_shim {
 	 * i.e. the "real" extcon device.
 	 */
 	struct notifier_block supplier_notifier;
-	bool usb_gate_support;
 
 	bool supplier_connected;
 
@@ -82,14 +81,6 @@ static ssize_t force_disable_store(struct device *dev,
 	ret = kstrtobool(buf, &force_disable);
 	if (ret < 0) {
 		return ret;
-	}
-
-	if (!shim->usb_gate_support) {
-		/* Return success even if we do not support gating to prevent
-		 * adding conditions to common userspace code that attempts
-		 * to write to this path.
-		 */
-		return count;
 	}
 
 	update(shim, &shim->usb_force_disable, force_disable);
@@ -213,7 +204,7 @@ static int setup_sysfs(struct extcon_usb_shim *shim)
 		dev_err(dev, "Failed to create %s: %d\n",
 			dev_attr_force_disable.attr.name, ret);
 
-		/* Nonfatal, but no gating will happen */
+		/* Nonfatal */
 		ret = 0;
 	}
 
@@ -222,7 +213,7 @@ static int setup_sysfs(struct extcon_usb_shim *shim)
 		dev_err(dev, "Failed to create %s: %d\n",
 			dev_attr_spoof_connected.attr.name, ret);
 
-		/* Nonfatal*/
+		/* Nonfatal */
 		ret = 0;
 	}
 
@@ -235,25 +226,18 @@ static void teardown_sysfs(struct extcon_usb_shim *shim)
 	device_remove_file(shim->dev, &dev_attr_spoof_connected);
 }
 
-static void setup_gating_enabled(struct extcon_usb_shim *shim)
+static void setup_force_disabled_at_init(struct extcon_usb_shim *shim)
 {
 	struct device *dev = shim->dev;
 	struct device_node *node = dev->of_node;
 	bool start_force_disabled;
 
-	shim->usb_gate_support =
-		of_property_read_bool(node, "usb-gate-supported");
-
 	start_force_disabled =
 		of_property_read_bool(node, "google,force-disabled-at-init");
 
-	shim->usb_force_disable =
-		shim->usb_gate_support && start_force_disabled;
+	shim->usb_force_disable = start_force_disabled;
 
-	dev_info(dev, "USB force-disable:%u changeable:%u (dt-support:%u " \
-			"start-force-disabled:%u)\n",
-		shim->usb_force_disable, shim->usb_gate_support,
-		shim->usb_gate_support, start_force_disabled);
+	dev_info(dev, "USB start-force-disabled:%u\n", start_force_disabled);
 }
 
 static int extcon_usb_shim_probe(struct platform_device *pdev)
@@ -295,7 +279,7 @@ static int extcon_usb_shim_probe(struct platform_device *pdev)
 		return ret;
 	}
 
-	setup_gating_enabled(shim);
+	setup_force_disabled_at_init(shim);
 	update(shim, NULL, false);
 
 	return 0;
