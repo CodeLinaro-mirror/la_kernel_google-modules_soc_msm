@@ -514,7 +514,7 @@ rerun_controller:
 		break;
 	case HVDCP_USBIN_SUSPEND_WAIT:
 		if (!is_usbin_suspended(hvdcp)) {
-			wait_ms = HVDCP_USBIN_SUSPEND_WAIT;
+			wait_ms = SUSPEND_WAIT_MS;
 			break;
 		}
 		new_state = HVDCP_ENTER_IDLE_WAIT;
