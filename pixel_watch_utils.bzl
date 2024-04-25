@@ -82,6 +82,7 @@ SW5100_COMMON_EXTERNAL_MODULES = [
     "//private/msm-google-modules/video:monaco_gki_video_driver_modules",
     "//private/google-modules/bms",
     "//private/google-modules/bms/misc:bms-misc",
+    "//private/google-modules/display/watch/mcu-offload/mcu_display",
     "//private/google-modules/modem/modemsmem",
     "//private/google-modules/nanohub",
     "//private/google-modules/nfc/nxp/snxxx:nfc_modules",

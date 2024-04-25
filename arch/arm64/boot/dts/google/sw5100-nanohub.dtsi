@@ -40,7 +40,6 @@
 		sensorhub,nreset-gpio = <&pm5100_gpios 6 0>;
 		sensorhub,boot0-gpio = <&tlmm 32 0>;
 		sensorhub,boot2-gpio = <&tlmm 34 0>;
-		sensorhub,display-select-gpio = <&tlmm 35 0>;
 		sensorhub,wakeup-gpio = <&tlmm 80 0>;
 		sensorhub,irq1-gpio = <&tlmm 104 0>;
 		sensorhub,spmi = <&sensorhub_spmi>;
@@ -110,19 +109,6 @@
 			};
 			config {
 				pins = "gpio34";
-				drive-strength = <6>;
-				bias-disable;
-				output-high;
-			};
-		};
-
-		sensorhub_display_select: sensorhub-display-select {
-			mux {
-				pins = "gpio35";
-				function = "gpio";
-			};
-			config {
-				pins = "gpio35";
 				drive-strength = <6>;
 				bias-disable;
 				output-high;

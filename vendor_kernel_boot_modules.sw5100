@@ -9,6 +9,7 @@
 msm_drm.ko
 panel_event_notifier.ko
 nanohub.ko
+mcu_display.ko
 qseecom_dlkm.ko
 qseecom_proxy.ko
 smcinvoke_dlkm.ko
