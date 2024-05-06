@@ -1,5 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+load(
+    "//build/kernel/kleaf:kernel.bzl",
+    "ddk_headers",
+)
+
 filegroup(
     name = "monaco_gki_fragment",
     srcs = [
@@ -27,6 +32,16 @@ filegroup(
     ]),
     visibility = [
         "//private/devices/google:__subpackages__",
+    ],
+)
+
+# Share the dt bindings with ddk_modules, by using ddk_headers
+ddk_headers(
+    name = "sw5100.dt-bindings-headers",
+    hdrs = [":sw5100.dt-bindings"],
+    includes = ["include/dtc"],
+    visibility = [
+        "//private/google-modules/soc/msm:__subpackages__",
     ],
 )
 
