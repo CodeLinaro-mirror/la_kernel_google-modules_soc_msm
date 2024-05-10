@@ -89,9 +89,7 @@ static ssize_t force_disable_store(struct device *dev,
 				struct device_attribute *attr,
 				const char *buf, size_t count)
 {
-	struct platform_device *pdev = container_of(dev,
-						struct platform_device, dev);
-	struct extcon_shim *shim = platform_get_drvdata(pdev);
+	struct extcon_shim *shim = dev_get_drvdata(dev);
 	bool force_disable;
 	int ret;
 
@@ -108,9 +106,7 @@ static ssize_t force_disable_store(struct device *dev,
 static ssize_t force_disable_show(struct device *dev,
 				struct device_attribute *attr, char *buf)
 {
-	struct platform_device *pdev = container_of(dev,
-						struct platform_device, dev);
-	struct extcon_shim *shim = platform_get_drvdata(pdev);
+	struct extcon_shim *shim = dev_get_drvdata(dev);
 
 	return scnprintf(buf, PAGE_SIZE, "%u\n", shim->conn_force_disable);
 }
@@ -121,9 +117,7 @@ static ssize_t spoof_connected_store(struct device *dev,
 				struct device_attribute *attr,
 				const char *buf, size_t count)
 {
-	struct platform_device *pdev = container_of(dev,
-						struct platform_device, dev);
-	struct extcon_shim *shim = platform_get_drvdata(pdev);
+	struct extcon_shim *shim = dev_get_drvdata(dev);
 	bool spoof_connected;
 	int ret;
 
@@ -140,9 +134,7 @@ static ssize_t spoof_connected_store(struct device *dev,
 static ssize_t spoof_connected_show(struct device *dev,
 				struct device_attribute *attr, char *buf)
 {
-	struct platform_device *pdev = container_of(dev,
-						struct platform_device, dev);
-	struct extcon_shim *shim = platform_get_drvdata(pdev);
+	struct extcon_shim *shim = dev_get_drvdata(dev);
 
 	return scnprintf(buf, PAGE_SIZE, "%u\n", shim->spoof_connected);
 }
@@ -332,6 +324,7 @@ static int extcon_shim_probe(struct platform_device *pdev)
 		return -ENOMEM;
 
 	platform_set_drvdata(pdev, shim);
+	dev_set_drvdata(&pdev->dev, shim);
 	shim->dev = &pdev->dev;
 
 	mutex_init(&shim->lock);
@@ -373,6 +366,7 @@ static int extcon_shim_remove(struct platform_device *pdev)
 
 	teardown_sysfs(shim);
 	mutex_destroy(&shim->lock);
+	dev_set_drvdata(&pdev->dev, NULL);
 	platform_set_drvdata(pdev, NULL);
 	return 0;
 }
