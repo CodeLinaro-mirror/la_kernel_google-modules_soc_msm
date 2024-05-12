@@ -134,7 +134,7 @@
 		google,bd-temp-dry-run;
 	};
 
-	extcon_usb_shim: google,extcon-usb-shim {
+	google_extcon_usb_shim: google,extcon-usb-shim {
 		compatible = "google,extcon-shim";
 		google,connection-type = <CONN_USB_2_0>;
 		google,supplier-connection-type = <CONN_USB_2_0>;
@@ -443,7 +443,7 @@
 };
 
 &usb0 {
-	extcon = <&extcon_usb_shim>, <&eud>;
+	extcon = <&google_extcon_usb_shim>, <&eud>;
 };
 
 / {
