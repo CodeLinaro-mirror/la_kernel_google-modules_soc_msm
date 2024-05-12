@@ -337,6 +337,9 @@ static int extcon_shim_probe(struct platform_device *pdev)
 
 	ret = supplier_notification_setup(shim);
 	if (ret < 0) {
+		if (ret == -EPROBE_DEFER)
+			return ret;
+
 		/*
 		 * Spoof the connection so that this path turns on to facilitate
 		 * debug.
