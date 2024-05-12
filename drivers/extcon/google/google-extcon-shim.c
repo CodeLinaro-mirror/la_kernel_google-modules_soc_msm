@@ -9,6 +9,7 @@
 #include <linux/of.h>
 #include <linux/platform_device.h>
 #include <linux/types.h>
+#include <linux/workqueue.h>
 #include <dt-bindings/extcon/google,extcon-shim.h>
 
 #define NUM_SUPPORTED_CABLES 2
@@ -41,8 +42,10 @@ struct extcon_shim {
 	/* The "supplier" is the extcon device we receive state updates from.
 	 * i.e. the "real" extcon device.
 	 */
+	struct extcon_dev *supplier;
 	struct notifier_block supplier_notifier;
 	const struct conn_extcon_mapping *supplier_conn_extcon_mapping;
+	struct work_struct supplier_update_work;
 	bool supplier_connected;
 
 	/* Always indicate no connection present */
@@ -64,6 +67,9 @@ static void update(struct extcon_shim *shim, bool *state, bool newval)
 			&& !shim->conn_force_disable;
 	report_connected |= !!shim->spoof_connected;
 
+	dev_info(shim->dev, "Report %s\n",
+		report_connected ? "connected" : "disconnected");
+
 	ret = extcon_set_state_sync(shim->extcon, shim->conn_extcon_mapping->id,
 				report_connected);
 
@@ -73,15 +79,25 @@ static void update(struct extcon_shim *shim, bool *state, bool newval)
 	mutex_unlock(&shim->lock);
 }
 
+static void supplier_update_work(struct work_struct *work)
+{
+	struct extcon_shim *shim = container_of(work, struct extcon_shim,
+						supplier_update_work);
+
+	bool supplier_connected =
+		(extcon_get_state(shim->supplier,
+				shim->supplier_conn_extcon_mapping->id) != 0);
+
+	update(shim, &shim->supplier_connected, supplier_connected);
+}
+
 static int supplier_change(struct notifier_block *notifier,
 			unsigned long supplier_connected, void *unused)
 {
 	struct extcon_shim *shim = container_of(notifier,
 						struct extcon_shim,
 						supplier_notifier);
-
-	update(shim, &shim->supplier_connected, supplier_connected);
-
+	schedule_work(&shim->supplier_update_work);
 	return NOTIFY_DONE;
 }
 
@@ -212,8 +228,9 @@ static int supplier_notification_setup(struct extcon_shim *shim)
 		return PTR_ERR(supplier);
 	}
 
+	INIT_WORK(&shim->supplier_update_work, supplier_update_work);
+	shim->supplier = supplier;
 	shim->supplier_conn_extcon_mapping = mapping;
-	shim->supplier_connected = extcon_get_state(supplier, mapping->id);
 
 	shim->supplier_notifier.notifier_call = supplier_change;
 	ret = devm_extcon_register_notifier(shim->dev, supplier, mapping->id,
@@ -335,6 +352,8 @@ static int extcon_shim_probe(struct platform_device *pdev)
 		return ret;
 	}
 
+	setup_force_disabled_at_init(shim);
+
 	ret = supplier_notification_setup(shim);
 	if (ret < 0) {
 		if (ret == -EPROBE_DEFER)
@@ -357,8 +376,7 @@ static int extcon_shim_probe(struct platform_device *pdev)
 		shim->spoof_connected = true;
 	}
 
-	setup_force_disabled_at_init(shim);
-	update(shim, NULL, false);
+	schedule_work(&shim->supplier_update_work);
 
 	return 0;
 }
