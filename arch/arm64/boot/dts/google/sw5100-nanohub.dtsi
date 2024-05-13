@@ -52,7 +52,8 @@
 		sensorhub,bob_ext_ctrl1_control = <0xe531>;
 		sensorhub,s5a_pgood_state_control = <0x9644>;
 		sensorhub,pmic_irq_enable = <0>;
-		rt5xx-vddio-supply = <&L19A>;
+		sensorhub,static-supplies = "rt5xx-vddio";
+		sensorhub,rt5xx-vddio-supply = <&L19A>;
 		sensorhub,rt5xx-vddio-voltage = <1800000 1800000>;
 		sensorhub,rt5xx-vddio-current = <10000>;
 		pinctrl-names = "default";
