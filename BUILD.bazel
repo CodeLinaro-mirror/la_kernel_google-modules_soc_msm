@@ -88,6 +88,13 @@ filegroup(
     ],
 )
 
+filegroup(
+    name = "kunit_fragment",
+    srcs = [
+        "arch/arm64/configs/kunit.fragment",
+    ],
+)
+
 label_flag(
     name = "msm_kernel_build",
     build_setting_default = ":msm_undefined",
