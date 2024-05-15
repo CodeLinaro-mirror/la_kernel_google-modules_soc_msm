@@ -450,6 +450,11 @@
 	extcon = <&google_extcon_usb_shim>, <&eud>;
 };
 
+&usb2_phy0 {
+	/* Stop the PHY from setting ICL so we always charge on SDP ports */
+	google,set-power-disable;
+};
+
 &qupv3_0 {
 	qcom,geni-to-core-vote-values = <1 76800 200000 400000 800000 800000>;
 	qcom,cpu-to-geni-vote-values = <1 76800 133200 150000 300000 300000>;
