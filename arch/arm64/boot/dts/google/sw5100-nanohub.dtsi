@@ -30,6 +30,7 @@
 	pinctrl-1 = <&qupv3_se4_spi_mosi_active>, <&qupv3_se4_spi_miso_active>,
 		<&qupv3_se4_spi_clk_active>, <&qupv3_se4_spi_cs_active>;
 	status = "ok";
+	qcom,vote-index = <1 1 0>;
 
 	sensorhub: sensorhub@0 {
 		compatible = "nanohub";
