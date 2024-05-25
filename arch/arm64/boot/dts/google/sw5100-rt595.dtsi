@@ -452,6 +452,13 @@
 	qcom,geni-to-ddr-vote-values = <76800 800000 1200000 1804800  2188800 76800>;
 };
 
+&sdhc1_opp_table {
+	opp-100000000 {
+		opp-peak-kBps = <500000 133332>;
+		opp-avg-kBps = <37000 0>;
+	};
+};
+
 / {
 	fragment@rt595 {
 		target-path = "/chosen/";
