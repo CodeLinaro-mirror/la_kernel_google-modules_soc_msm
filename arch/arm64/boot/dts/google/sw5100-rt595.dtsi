@@ -138,7 +138,11 @@
 		compatible = "google,extcon-shim";
 		google,connection-type = <CONN_USB_2_0>;
 		google,supplier-connection-type = <CONN_USB_2_0>;
-		google,supplier-extcon = <&pm5100_charger>;
+		/*
+		 * Supplier extcon. "extcon" is the standard name the kernel
+		 * uses when creating supplier/consumer device relationships.
+		 */
+		extcon = <&pm5100_charger>;
 		google,force-disabled-at-init;
 	};
 

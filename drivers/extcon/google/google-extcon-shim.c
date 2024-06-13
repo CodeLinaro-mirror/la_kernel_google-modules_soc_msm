@@ -13,7 +13,6 @@
 #include <dt-bindings/extcon/google,extcon-shim.h>
 
 #define NUM_SUPPORTED_CABLES 2
-#define SUPPLIER_EXTCON_NAME "google,supplier-extcon"
 
 struct conn_extcon_mapping {
 	int conn_type;
@@ -168,24 +167,6 @@ static const struct conn_extcon_mapping *get_mapping(int conn_type)
 	return NULL;
 }
 
-/* See extcon_get_edev_by_phandle() in extcon.c for reference */
-static struct extcon_dev *get_supplier_extcon(struct device *dev)
-{
-	struct device_node *node;
-	struct extcon_dev *supplier;
-
-	node = of_parse_phandle(dev->of_node, SUPPLIER_EXTCON_NAME, 0);
-	if (!node) {
-		dev_err(dev, "Could not parse supplier extcon node\n");
-		return ERR_PTR(-ENODEV);
-	}
-
-	supplier = extcon_find_edev_by_node(node);
-	of_node_put(node);
-
-	return supplier;
-}
-
 static int supplier_notification_setup(struct extcon_shim *shim)
 {
 	struct device *dev = shim->dev;
@@ -196,8 +177,7 @@ static int supplier_notification_setup(struct extcon_shim *shim)
 	const struct conn_extcon_mapping *mapping;
 	int ret;
 
-	num_extcon = of_count_phandle_with_args(node, SUPPLIER_EXTCON_NAME,
-						NULL);
+	num_extcon = of_count_phandle_with_args(node, "extcon", NULL);
 	if (num_extcon < 0) {
 		dev_err(dev, "Extcon count failed\n");
 		return -ENODEV;
@@ -223,7 +203,7 @@ static int supplier_notification_setup(struct extcon_shim *shim)
 		return -EINVAL;
 	}
 
-	supplier = get_supplier_extcon(dev);
+	supplier = extcon_get_edev_by_phandle(dev, 0);
 	if (IS_ERR(supplier)) {
 		return PTR_ERR(supplier);
 	}
