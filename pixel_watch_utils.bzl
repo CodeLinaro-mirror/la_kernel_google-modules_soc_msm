@@ -39,9 +39,9 @@ load(
     "monaco_in_tree_modules",
 )
 
-_KERNEL_DIR = "private/msm-google"
+KERNEL_DIR = "private/msm-google"
 
-_SW5100_ADDITIONAL_IN_TREE_MODULES = [
+SW5100_ADDITIONAL_IN_TREE_MODULES = [
     # keep sorted
     "drivers/i2c/i2c-dev.ko",
     "drivers/irqchip/msm_show_resume_irq.ko",
@@ -50,7 +50,7 @@ _SW5100_ADDITIONAL_IN_TREE_MODULES = [
 
 # These modules are not required on sw5100 devices and
 # are disabled by the arch/arm64/configs/sw5100.fragment.
-_SW5100_MODULES_EXCLUDE_LIST = [
+SW5100_MODULES_EXCLUDE_LIST = [
     # keep sorted
     "drivers/power/supply/qcom/qpnp-smblite-main.ko",
     "drivers/power/supply/qcom/qti-qbg-main.ko",
@@ -66,7 +66,7 @@ _SW5100_MODULES_EXCLUDE_LIST = [
     "drivers/soc/qcom/slatersb_rpmsg.ko",
 ]
 
-_SW5100_COMMON_EXTERNAL_MODULES = [
+SW5100_COMMON_EXTERNAL_MODULES = [
     "//private/msm-google/drivers/power/supply/qcom:qcom_battery_modules",
     "//private/msm-google-modules/audio:monaco_gki_modules",
     "//private/msm-google-modules/dataipa:monaco_gki_modules",
@@ -93,7 +93,7 @@ _SW5100_COMMON_EXTERNAL_MODULES = [
     "//private/google-modules/sound/mcu_mic_codec",
 ]
 
-_SW5100_COMMON_EXTERNAL_MODULES_DDK_UAPI_HEADERS = [
+SW5100_COMMON_EXTERNAL_MODULES_DDK_UAPI_HEADERS = [
     "//private/msm-google-modules/audio:msm_audio_uapi_headers",
     "//private/msm-google-modules/dataipa:msm_dataipa_uapi_headers",
     "//private/msm-google-modules/display:msm_display_uapi_headers",
@@ -101,12 +101,15 @@ _SW5100_COMMON_EXTERNAL_MODULES_DDK_UAPI_HEADERS = [
     "//private/msm-google-modules/video:msm_video_uapi_headers",
 ]
 
-_SW5100_COMMON_GKI_MODULES = [
-    # keep sorted
-    "drivers/block/zram/zram.ko",
-    "mm/zsmalloc.ko",
-    "net/rfkill/rfkill.ko",
-]
+# TODO: b/323942195 - [Kleaf] Fix system_dlkm dedup_dlkm_modules feature when GKI modules are excluded
+#
+# Use all GKI modules for now. Otherwise, the GKI modules that are
+# generated in the kernel_build() pass will be placed in the vendor_dlkm.img.
+# These modules will not load successfully, since they won't be signed.
+#
+# This list can be trimmed down when support for filtering out GKI modules
+# is implemented properly.
+SW5100_COMMON_GKI_MODULES = get_gki_modules_list("arm64")
 
 def _extracted_system_dlkm(ctx):
     hermetic_tools = hermetic_toolchain.get(ctx)
@@ -260,28 +263,12 @@ def _get_sw5100_in_tree_modules():
     sw5100_modules = []
 
     for mod in monaco_in_tree_modules:
-        if mod not in _SW5100_MODULES_EXCLUDE_LIST:
+        if mod not in SW5100_MODULES_EXCLUDE_LIST:
             sw5100_modules.append(mod)
 
-    sw5100_modules.extend(_SW5100_ADDITIONAL_IN_TREE_MODULES)
+    sw5100_modules.extend(SW5100_ADDITIONAL_IN_TREE_MODULES)
 
     return sw5100_modules
-
-# TODO: b/323942195 - [Kleaf] Fix system_dlkm dedup_dlkm_modules feature when GKI modules are excluded
-#
-# The GKI modules that are excluded from system_dlkm will be added to
-# vendor_dlkm because of this bug, so blocklist them for now.
-#
-# This workaround can be removed when b/323942195 is fixed.
-def _get_gki_blocklisted_modules(gki_mods):
-    all_gki_modules = get_gki_modules_list("arm64")
-    blocklist_modules = []
-
-    for mod in all_gki_modules:
-        if mod not in gki_mods:
-            blocklist_modules.append(mod)
-
-    return blocklist_modules
 
 def define_sw5100_pixel_watch(
         name,
@@ -321,7 +308,7 @@ def define_sw5100_pixel_watch(
             modules.
 
         device_gki_modules: A device-specific list of GKI modules that is needed
-            for the device. This list is concatenated with the _SW5100_COMMON_GKI_MODULES
+            for the device. This list is concatenated with the SW5100_COMMON_GKI_MODULES
             list.
 
         device_tree_sources: A label that refers to all of the sources needed
@@ -360,16 +347,16 @@ def define_sw5100_pixel_watch(
     """
 
     device_name = name
-    ext_mods = _SW5100_COMMON_EXTERNAL_MODULES + device_external_modules
-    gki_mods = _SW5100_COMMON_GKI_MODULES + device_gki_modules
+    ext_mods = SW5100_COMMON_EXTERNAL_MODULES + device_external_modules
+    gki_mods = SW5100_COMMON_GKI_MODULES + device_gki_modules
 
     kernel_build_config(
         name = "build.config.sw5100_{}.generated".format(device_name),
         srcs = [
             # do not sort
             "//private/google-modules/soc/msm:build.config.sw5100",
-            "//{}:build.config.common".format(_KERNEL_DIR),
-            "//{}:build.config.aarch64".format(_KERNEL_DIR),
+            "//{}:build.config.common".format(KERNEL_DIR),
+            "//{}:build.config.aarch64".format(KERNEL_DIR),
             device_build_config,
         ],
     )
@@ -435,7 +422,7 @@ def define_sw5100_pixel_watch(
         module_outs = _get_sw5100_in_tree_modules(),
         outs = dtbs + dtb_overlays,
         srcs = [
-            "//{}:kernel_aarch64_sources".format(_KERNEL_DIR),
+            "//{}:kernel_aarch64_sources".format(KERNEL_DIR),
             "//private/msm-google/drivers/power/supply/qcom:qcom_battery_modules.kconfig",
             "//private/msm-google/drivers/power/supply/qcom:qcom_battery_modules.makefile",
             "//private/google-modules/soc/msm:sw5100_sources",
@@ -474,7 +461,7 @@ def define_sw5100_pixel_watch(
     merged_external_kernel_modules_uapi_headers(
         name = "sw5100_{}_merged_kernel_uapi_headers".format(device_name),
         merged_kernel_uapi_headers = ":sw5100_{}_merged_kernel_and_in_tree_uapi_headers".format(device_name),
-        external_modules_kernel_uapi_headers = _SW5100_COMMON_EXTERNAL_MODULES_DDK_UAPI_HEADERS,
+        external_modules_kernel_uapi_headers = SW5100_COMMON_EXTERNAL_MODULES_DDK_UAPI_HEADERS,
     )
 
     hermetic_genrule(
@@ -543,7 +530,6 @@ def define_sw5100_pixel_watch(
         content = gki_mods,
     )
 
-    gki_modules_blocklist = _get_gki_blocklisted_modules(gki_mods)
     hermetic_genrule(
         name = "vendor_dlkm_blocklist.sw5100_{}-cat".format(device_name),
         srcs = [
@@ -552,22 +538,9 @@ def define_sw5100_pixel_watch(
         ],
         cmd = """
             cat $(location //private/google-modules/soc/msm:vendor_dlkm.blocklist.monaco) \\
-                $(location {device_vendor_dlkm_blocklist}) \\
+                $(location {}) \\
                 > $@
-
-            echo "" >> $@
-
-            gki_modules_bl=({gki_modules_blocklist})
-            for mod in $${{gki_modules_bl[@]}}; do
-                echo "blocklist $${{mod}}" >> $@
-            done
-        """.format(
-            device_vendor_dlkm_blocklist = device_vendor_dlkm_blocklist,
-            gki_modules_blocklist = " ".join([
-                paths.basename(mod).rstrip(".ko")
-                for mod in gki_modules_blocklist
-            ]),
-        ),
+        """.format(device_vendor_dlkm_blocklist),
         outs = [
             "vendor_dlkm_blocklist.concat",
         ],
