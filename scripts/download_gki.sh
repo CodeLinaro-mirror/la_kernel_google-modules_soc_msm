@@ -133,7 +133,7 @@ echo "Checking if GKI binaries match the current aosp/ revision..."
 PREBUILTS_SHA=$(strings ${SHA_FILE} | grep "Linux version [0-9]\+\.[0-9]\+" |
 		    sed -n "s/^.*-g\([0-9a-fA-F]\{12\}\)-.*/\1/p")
 MANIFEST_SHA=$(cat ${CUR_DIR}/.repo/manifests/default.xml |
-		   grep "remote=\"aosp\"" |
+		   grep "name=\"kernel/common\"" |
 		   sed -n "s/^.*revision=\"\([0-9a-fA-F]\{12\}\).*/\1/p")
 if [ "${PREBUILTS_SHA}" != "${MANIFEST_SHA}" -a \
      "${ALLOW_PREBUILTS_MISMATCH}" = "0" ]; then
