@@ -11,7 +11,7 @@ build:pixel_debug_common --config=disable_symbol_trimming
 
 build:download_gki --use_prebuilt_gki
 build:download_gki --use_signed_prebuilts
-build:download_gki --action_env=KLEAF_DOWNLOAD_BUILD_NUMBER_MAP="gki_prebuilts=12020698"
+build:download_gki --action_env=KLEAF_DOWNLOAD_BUILD_NUMBER_MAP="gki_prebuilts=12247674"
 build:no_download_gki --use_prebuilt_gki=false
 
 # disable GKI prebuilts by default
