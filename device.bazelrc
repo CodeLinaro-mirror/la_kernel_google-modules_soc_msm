@@ -34,6 +34,9 @@ build --allow_ddk_unsafe_headers
 build:kasan_sw_tags_kcov --config=pixel_debug_common --defconfig_fragment=//private/google-modules/soc/msm:kasan_sw_tags_kcov_fragments
 build:kunit --config=pixel_debug_common --defconfig_fragment=//private/google-modules/soc/msm:kunit_fragment
 
+# Enable support for starlark configuration language (.scl) files
+build --experimental_enable_scl_dialect
+
 # Placeholders for device specific bazelrc files. Add as many as you need.
 try-import %workspace%/.d1.bazelrc
 try-import %workspace%/.d2.bazelrc

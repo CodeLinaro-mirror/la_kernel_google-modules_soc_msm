@@ -25,12 +25,8 @@ load(
     "merged_kernel_uapi_headers",
 )
 load(
-    "//common:modules.bzl",
-    "get_gki_modules_list",
-)
-load(
-    "//private/msm-google:monaco.bzl",
-    "monaco_in_tree_modules",
+    ":bazel/constants.scl",
+    "KERNEL_DIR",
 )
 load(
     ":bazel/extracted_system_dlkm.bzl",
@@ -46,15 +42,13 @@ load(
 )
 load(
     ":bazel/modules.bzl",
-    "SW5100_ADDITIONAL_IN_TREE_MODULES",
-    "SW5100_MODULES_EXCLUDE_LIST",
+    "SW5100_COMMON_GKI_MODULES",
     "SW5100_VENDOR_DLKM_MODULES",
     "SW5100_VENDOR_KERNEL_BOOT_CHARGER_MODULES",
     "SW5100_VENDOR_KERNEL_BOOT_MODULES",
     "SW5100_VENDOR_KERNEL_BOOT_RECOVERY_MODULES",
+    "get_sw5100_in_tree_modules",
 )
-
-KERNEL_DIR = "private/msm-google"
 
 SW5100_COMMON_EXTERNAL_MODULES = [
     "//private/msm-google-modules/audio:monaco_gki_modules",
@@ -90,22 +84,6 @@ SW5100_COMMON_EXTERNAL_MODULES_DDK_UAPI_HEADERS = [
     "//private/msm-google-modules/securemsm:msm_securemsm_uapi_headers",
     "//private/msm-google-modules/video:msm_video_uapi_headers",
 ]
-
-# TODO: b/332778427 - [GKI/Internal]: Prevent unnecessary GKI modules from being loaded
-#
-# Use all GKI modules for now. This needs to be trimmed down.
-SW5100_COMMON_GKI_MODULES = get_gki_modules_list("arm64")
-
-def _get_sw5100_in_tree_modules():
-    sw5100_modules = []
-
-    for mod in monaco_in_tree_modules:
-        if mod not in SW5100_MODULES_EXCLUDE_LIST:
-            sw5100_modules.append(mod)
-
-    sw5100_modules.extend(SW5100_ADDITIONAL_IN_TREE_MODULES)
-
-    return sw5100_modules
 
 def _format_modules_blocklist_to_string_list(modules_blocklist):
     output_list = []
@@ -250,7 +228,7 @@ def define_sw5100_pixel_watch(
             "modules",
             "dtbs",
         ],
-        module_outs = _get_sw5100_in_tree_modules(),
+        module_outs = get_sw5100_in_tree_modules(),
         outs = dtbs,
         srcs = [
             "//{}:kernel_aarch64_sources".format(KERNEL_DIR),
@@ -326,7 +304,7 @@ def define_sw5100_pixel_watch(
     write_file(
         name = "sw5100_vendor_dlkm_modules_list",
         out = "vendor_dlkm_modules.sw5100",
-        content = ["^kernel/{}".format(module) for module in _get_sw5100_in_tree_modules()] +
+        content = ["^kernel/{}".format(module) for module in get_sw5100_in_tree_modules()] +
                   SW5100_VENDOR_KERNEL_BOOT_MODULES + device_vendor_kernel_boot_modules +
                   SW5100_VENDOR_DLKM_MODULES + device_vendor_dlkm_modules,
     )

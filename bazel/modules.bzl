@@ -2,7 +2,16 @@
 
 """File containing information about kernel modules for sw5100 based devices."""
 
-SW5100_ADDITIONAL_IN_TREE_MODULES = [
+load(
+    "//common:modules.bzl",
+    "get_gki_modules_list",
+)
+load(
+    "//private/msm-google:monaco.bzl",
+    "monaco_in_tree_modules",
+)
+
+_SW5100_ADDITIONAL_IN_TREE_MODULES = [
     # keep sorted
     "drivers/i2c/i2c-dev.ko",
     "drivers/irqchip/msm_show_resume_irq.ko",
@@ -11,7 +20,7 @@ SW5100_ADDITIONAL_IN_TREE_MODULES = [
 
 # These modules are not required on sw5100 devices and
 # are disabled by the arch/arm64/configs/sw5100.fragment.
-SW5100_MODULES_EXCLUDE_LIST = [
+_SW5100_MODULES_EXCLUDE_LIST = [
     # keep sorted
     "drivers/power/supply/qcom/qpnp-smblite-main.ko",
     "drivers/power/supply/qcom/qti-qbg-main.ko",
@@ -152,3 +161,25 @@ SW5100_VENDOR_DLKM_MODULES = [
     "wcd_core_dlkm.ko",
     "wsa883x_dlkm.ko",
 ]
+
+# TODO: b/332778427 - [GKI/Internal]: Prevent unnecessary GKI modules from being loaded
+#
+# Use all GKI modules for now. This needs to be trimmed down.
+SW5100_COMMON_GKI_MODULES = get_gki_modules_list("arm64")
+
+def get_sw5100_in_tree_modules():
+    """Generates a list of all in-tree modules for sw5100 based devices.
+
+    Returns:
+        A list containing the sw5100 SoC modules built from the device-kernel tree.
+    """
+
+    sw5100_modules = []
+
+    for mod in monaco_in_tree_modules:
+        if mod not in _SW5100_MODULES_EXCLUDE_LIST:
+            sw5100_modules.append(mod)
+
+    sw5100_modules.extend(_SW5100_ADDITIONAL_IN_TREE_MODULES)
+
+    return sw5100_modules

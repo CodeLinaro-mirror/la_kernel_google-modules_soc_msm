@@ -1,18 +1,52 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 load(
+    "@bazel_skylib//lib:paths.bzl",
+    "paths",
+)
+load(
+    "@bazel_skylib//rules:write_file.bzl",
+    "write_file",
+)
+load(
+    "@rules_pkg//pkg:mappings.bzl",
+    "pkg_files",
+    "strip_prefix",
+)
+load(
     "//build/kernel/kleaf:kernel.bzl",
     "ddk_headers",
+    "kernel_abi",
+    "kernel_build",
     "kernel_build_config",
     "kernel_dtstree",
+    "kernel_modules_install",
+    "kernel_unstripped_modules_archive",
+    "merged_kernel_uapi_headers",
+)
+load(
+    ":bazel/constants.scl",
+    "KERNEL_DIR",
+    "SW5100_DTBS",
+    "SW5100_EXTERNAL_MODULES_DDK_UAPI_HEADERS",
+    "SW5100_EXTERNAL_MODULES_TARGETS",
+)
+load(
+    ":bazel/extracted_system_dlkm.bzl",
+    "extracted_system_dlkm",
+)
+load(
+    ":bazel/merged_external_kernel_modules_uapi_headers.bzl",
+    "merged_external_kernel_modules_uapi_headers",
+)
+load(
+    ":bazel/modules.bzl",
+    "SW5100_COMMON_GKI_MODULES",
+    "get_sw5100_in_tree_modules",
 )
 load(
     ":bazel/nocheck_defconfig_fragment.bzl",
     "nocheck_defconfig_fragment",
-)
-load(
-    ":bazel/pixel_watch_utils.bzl",
-    "KERNEL_DIR",
 )
 
 filegroup(
@@ -42,6 +76,7 @@ filegroup(
     ]),
     visibility = [
         "//private/devices/google:__subpackages__",
+        "//private/google-modules/soc/msm/arch/arm64/boot/dts:__pkg__",
     ],
 )
 
@@ -107,7 +142,7 @@ filegroup(
 
 label_flag(
     name = "msm_kernel_build",
-    build_setting_default = ":msm_undefined",
+    build_setting_default = ":sw5100",
     visibility = [
         "//private/devices/google:__subpackages__",
         "//private/google-modules:__subpackages__",
@@ -145,6 +180,114 @@ kernel_dtstree(
         "arch/arm64/boot/dts/**",
     ]) + [":sw5100.dt-bindings"],
     makefile = "arch/arm64/boot/dts/google/Makefile",
+    visibility = [
+        "//private/devices/google:__subpackages__",
+    ],
+)
+
+kernel_build(
+    name = "sw5100",
+    srcs = [
+        "//{}:kernel_aarch64_sources".format(KERNEL_DIR),
+        "//private/google-modules/soc/msm:sw5100_sources",
+        "//private/google-modules/soc/msm/drivers/power/supply/qcom:qcom_battery_modules.kconfig",
+        "//private/google-modules/soc/msm/drivers/power/supply/qcom:qcom_battery_modules.makefile",
+    ],
+    outs = SW5100_DTBS,
+    base_kernel = "//common:kernel_aarch64_download_or_build",
+    build_config = ":build.config.sw5100.generated",
+    collect_unstripped_modules = True,
+    defconfig_fragments = [
+        # do not sort
+        ":monaco_gki_fragment_generated",
+        "//private/google-modules/soc/msm:sw5100_gki_fragment",
+    ],
+    dtstree = ":sw5100.dt",
+    kconfig_ext = "//private/google-modules/soc/msm:sw5100_kconfig_ext",
+    kmi_symbol_list = "//common:android/abi_gki_aarch64_pixel_watch",
+    make_goals = [
+        "modules",
+        "dtbs",
+    ],
+    module_outs = get_sw5100_in_tree_modules(),
+    strip_modules = True,
+    visibility = [
+        "//private/devices/google:__subpackages__",
+    ],
+)
+
+kernel_modules_install(
+    name = "sw5100_modules_install",
+    kernel_build = "//private/google-modules/soc/msm:msm_kernel_build",
+    kernel_modules = SW5100_EXTERNAL_MODULES_TARGETS,
+    visibility = [
+        "//private/devices/google:__subpackages__",
+    ],
+)
+
+kernel_unstripped_modules_archive(
+    name = "sw5100_unstripped_modules_archive",
+    kernel_build = "//private/google-modules/soc/msm:msm_kernel_build",
+    kernel_modules = SW5100_EXTERNAL_MODULES_TARGETS,
+    visibility = [
+        "//private/devices/google:__subpackages__",
+    ],
+)
+
+merged_kernel_uapi_headers(
+    name = "sw5100_merged_kernel_and_in_tree_uapi_headers",
+    kernel_build = "//private/google-modules/soc/msm:msm_kernel_build",
+    kernel_modules = SW5100_EXTERNAL_MODULES_TARGETS,
+    visibility = [
+        "//private/devices/google:__subpackages__",
+    ],
+)
+
+merged_external_kernel_modules_uapi_headers(
+    name = "sw5100_merged_kernel_uapi_headers",
+    external_modules_kernel_uapi_headers = SW5100_EXTERNAL_MODULES_DDK_UAPI_HEADERS,
+    merged_kernel_uapi_headers = ":sw5100_merged_kernel_and_in_tree_uapi_headers",
+)
+
+write_file(
+    name = "sw5100_system_dlkm_modules_list",
+    out = "system_dlkm_modules_list",
+    content = SW5100_COMMON_GKI_MODULES,
+    visibility = [
+        "//private/devices/google:__subpackages__",
+    ],
+)
+
+extracted_system_dlkm(
+    name = "sw5100_extracted_system_dlkm",
+    gki_modules = [paths.basename(m) for m in SW5100_COMMON_GKI_MODULES],
+    images = "//common:kernel_aarch64_images_download_or_build",
+    visibility = [
+        "//private/devices/google:__subpackages__",
+    ],
+)
+
+kernel_abi(
+    name = "sw5100_abi",
+    kernel_build = "//private/google-modules/soc/msm:msm_kernel_build",
+    kernel_modules = SW5100_EXTERNAL_MODULES_TARGETS,
+    kmi_symbol_list_add_only = True,
+    module_grouping = False,
+)
+
+pkg_files(
+    name = "sw5100_pkg_files",
+    srcs = [
+        ":sw5100",
+        ":sw5100_extracted_system_dlkm",
+        ":sw5100_merged_kernel_uapi_headers",
+        ":sw5100_modules_install",
+        ":sw5100_unstripped_modules_archive",
+        "//common:kernel_aarch64_download_or_build",
+        "//common:kernel_aarch64_gki_artifacts_download_or_build",
+        "//common:kernel_aarch64_headers_download_or_build",
+    ],
+    strip_prefix = strip_prefix.files_only(),
     visibility = [
         "//private/devices/google:__subpackages__",
     ],

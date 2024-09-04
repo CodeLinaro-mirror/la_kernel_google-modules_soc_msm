@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+"""Utility files for storing constants for Pixel Watch kernel builds."""
+
+KERNEL_DIR = "private/msm-google"
+
+SW5100_DTBS = [
+    # keep sorted
+    "sw5100.dtb",
+    "sw5100-btwifi.dtb",
+]
+
+SW5100_EXTERNAL_MODULES_TARGETS = [
+    # keep sorted
+    "//private/google-modules/amplifiers/cs40l26",
+    "//private/google-modules/bluetooth/broadcom",
+    "//private/google-modules/bms",
+    "//private/google-modules/bms/misc:bms-misc",
+    "//private/google-modules/display/watch/mcu-offload/mcu_display",
+    "//private/google-modules/nanohub",
+    "//private/google-modules/nfc/nxp/snxxx:nfc_modules",
+    "//private/google-modules/rotary-encoders/ots_pat9126",
+    "//private/google-modules/rotary-encoders/petc_input_filter",
+    "//private/google-modules/soc/msm/bldr_log",
+    "//private/google-modules/soc/msm/debug_kinfo",
+    "//private/google-modules/soc/msm/drivers/extcon/google:extcon-shim",
+    "//private/google-modules/soc/msm/drivers/power/supply/google:google-smblite-hvdcp",
+    "//private/google-modules/soc/msm/drivers/power/supply/qcom:qcom_battery_modules",
+    "//private/google-modules/soc/msm/drivers/soc/qcom/modemsmem",
+    "//private/google-modules/soc/msm/restart_debug",
+    "//private/google-modules/soc/msm/wlan_mac",
+    "//private/google-modules/sound/mcu_mic_codec",
+    "//private/google-modules/touch/novatek/nt383x0:touch_nt383x0",
+    "//private/google-modules/touch/parade_touch/tma525c",
+    "//private/google-modules/uwb/nxp/sr100",
+    "//private/google-modules/wlan/syna/dhd4381",
+    "//private/msm-google-modules/audio:monaco_gki_modules",
+    "//private/msm-google-modules/bt:monaco_gki_modules",
+    "//private/msm-google-modules/dataipa:monaco_gki_modules",
+    "//private/msm-google-modules/datarmnet:monaco_gki_modules",
+    "//private/msm-google-modules/datarmnet-ext/mem:monaco_gki_rmnet_mem",
+    "//private/msm-google-modules/datarmnet-ext/wlan:monaco_gki_wlan",
+    "//private/msm-google-modules/display:monaco_gki_display_drivers",
+    "//private/msm-google-modules/graphics:monaco_gki_msm_kgsl",
+    "//private/msm-google-modules/mm/hw_fence:monaco_gki_msm_hw_fence",
+    "//private/msm-google-modules/mm/msm_ext_display:monaco_gki_msm_ext_display",
+    "//private/msm-google-modules/mm/sync_fence:monaco_gki_sync_fence",
+    "//private/msm-google-modules/securemsm:monaco_gki_modules",
+    "//private/msm-google-modules/video:monaco_gki_video_driver_modules",
+    "//private/msm-google-modules/wlan/platform:monaco_gki_modules",
+    "//private/msm-google-modules/wlan/qcacld-3.0:monaco_gki_qca_cld_wlan",
+]
+
+SW5100_EXTERNAL_MODULES_DDK_UAPI_HEADERS = [
+    # keep sorted
+    "//private/msm-google-modules/audio:msm_audio_uapi_headers",
+    "//private/msm-google-modules/dataipa:msm_dataipa_uapi_headers",
+    "//private/msm-google-modules/display:msm_display_uapi_headers",
+    "//private/msm-google-modules/securemsm:msm_securemsm_uapi_headers",
+    "//private/msm-google-modules/video:msm_video_uapi_headers",
+]
