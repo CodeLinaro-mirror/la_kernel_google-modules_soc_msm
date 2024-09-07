@@ -19,10 +19,9 @@ ARGS=()
 
 function usage() {
   cat <<- EOF
-    USAGE: $0 [-p|--prepare-aosp-symlist BUG_NUMBER] [-d|--device DEVICE_NAME]
+    USAGE: $0 [-p|--prepare-aosp-symlist BUG_NUMBER]
     -p | --prepare-aosp-symlist BUG_NUMBER   Update the AOSP symbol list in ${GKI_KERNEL_DIR}/
                                              and create a commit with the provided BUG_NUMBER.
-    -d | --device DEVICE_NAME                Device to build kernel modules for (e.g. eos, p11).
 EOF
 }
 
@@ -95,8 +94,8 @@ EOF
 }
 
 function update_aosp_symlist() {
-  local config_parameters="--config=fast --config=${DEVICE_NAME}"
-  local build_target="//private/devices/google/${DEVICE_NAME}:sw5100_${DEVICE_NAME}_abi_update_symbol_list"
+  local config_parameters="--config=fast"
+  local build_target="//private/google-modules/soc/msm:sw5100_abi_update_symbol_list"
 
   tools/bazel run ${config_parameters} ${build_target}
 
@@ -121,10 +120,6 @@ function read_args() {
         fi
         shift
         ;;
-      -d|--device)
-        readonly DEVICE_NAME="$2"
-        shift
-        ;;
       -h|--help)
         usage
         exit 0
@@ -135,12 +130,6 @@ function read_args() {
     esac
     shift
   done
-
-  if [[ -z "${DEVICE_NAME}" ]]; then
-    echo "ERROR: --device is a required argument" >&2
-    usage
-    exit 1
-  fi
 }
 
 read_args "$@"

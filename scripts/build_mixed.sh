@@ -27,7 +27,7 @@ function gki_prebuilts_in_use() {
 
 function check_dirty_common() {
   local device_name=$(echo ${DEVICE_BAZEL_DIST_TARGET} | cut -d '/' -f6 | cut -d ':' -f1)
-  local gki_artifacts_dir="out/${device_name}/dist"
+  local gki_artifacts_dir="out/sw5100"
 
   if [[ -f ${gki_artifacts_dir}/vmlinux ]]; then
     local sha_file=vmlinux
