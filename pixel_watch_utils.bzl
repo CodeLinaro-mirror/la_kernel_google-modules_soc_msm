@@ -42,6 +42,7 @@ load(
     ":modules.bzl",
     "SW5100_ADDITIONAL_IN_TREE_MODULES",
     "SW5100_MODULES_EXCLUDE_LIST",
+    "SW5100_VENDOR_DLKM_MODULES",
     "SW5100_VENDOR_KERNEL_BOOT_CHARGER_MODULES",
     "SW5100_VENDOR_KERNEL_BOOT_MODULES",
     "SW5100_VENDOR_KERNEL_BOOT_RECOVERY_MODULES",
@@ -268,6 +269,7 @@ def define_sw5100_pixel_watch(
         device_vendor_kernel_boot_modules,
         device_vendor_kernel_boot_recovery_modules,
         device_vendor_dlkm_blocklist,
+        device_vendor_dlkm_modules,
         dtb_overlays,
         dtbs,
         dtstree_target):
@@ -321,6 +323,15 @@ def define_sw5100_pixel_watch(
         device_vendor_dlkm_blocklist: A list containing the modules
             that should be blocked from being loaded automatically during second
             stage init.
+
+        device_vendor_dlkm_modules: A list containing the device-specific modules
+            that should be part of the vendor_dlkm.img. This list is joined with:
+
+            All in-tree modules
+            First stage init modules
+
+            All modules not loaded in first stage init that need to be loaded
+            after that should be part of this list.
 
         dtb_overlays: A list of the names of the overlays. The names should
             be relative to the base directory of the devicetree source for the
@@ -537,7 +548,8 @@ def define_sw5100_pixel_watch(
         name = "sw5100_vendor_dlkm_modules_list",
         out = "vendor_dlkm_modules.sw5100",
         content = ["^kernel/{}".format(module) for module in _get_sw5100_in_tree_modules()] +
-                  ["^extra/.*"],
+                  SW5100_VENDOR_KERNEL_BOOT_MODULES + device_vendor_kernel_boot_modules +
+                  SW5100_VENDOR_DLKM_MODULES + device_vendor_dlkm_modules,
     )
 
     write_file(
