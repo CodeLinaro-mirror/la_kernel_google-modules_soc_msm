@@ -84,14 +84,9 @@ SW5100_COMMON_EXTERNAL_MODULES_DDK_UAPI_HEADERS = [
     "//private/msm-google-modules/video:msm_video_uapi_headers",
 ]
 
-# TODO: b/323942195 - [Kleaf] Fix system_dlkm dedup_dlkm_modules feature when GKI modules are excluded
+# TODO: b/332778427 - [GKI/Internal]: Prevent unnecessary GKI modules from being loaded
 #
-# Use all GKI modules for now. Otherwise, the GKI modules that are
-# generated in the kernel_build() pass will be placed in the vendor_dlkm.img.
-# These modules will not load successfully, since they won't be signed.
-#
-# This list can be trimmed down when support for filtering out GKI modules
-# is implemented properly.
+# Use all GKI modules for now. This needs to be trimmed down.
 SW5100_COMMON_GKI_MODULES = get_gki_modules_list("arm64")
 
 def _extracted_system_dlkm(ctx):
@@ -541,7 +536,8 @@ def define_sw5100_pixel_watch(
     write_file(
         name = "sw5100_vendor_dlkm_modules_list",
         out = "vendor_dlkm_modules.sw5100",
-        content = [".*"] + [""],
+        content = ["^kernel/{}".format(module) for module in _get_sw5100_in_tree_modules()] +
+                  ["^extra/.*"],
     )
 
     write_file(
