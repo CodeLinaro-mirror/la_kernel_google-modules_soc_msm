@@ -38,33 +38,16 @@ load(
     "//private/msm-google:monaco.bzl",
     "monaco_in_tree_modules",
 )
+load(
+    ":modules.bzl",
+    "SW5100_ADDITIONAL_IN_TREE_MODULES",
+    "SW5100_MODULES_EXCLUDE_LIST",
+    "SW5100_VENDOR_KERNEL_BOOT_CHARGER_MODULES",
+    "SW5100_VENDOR_KERNEL_BOOT_MODULES",
+    "SW5100_VENDOR_KERNEL_BOOT_RECOVERY_MODULES",
+)
 
 KERNEL_DIR = "private/msm-google"
-
-SW5100_ADDITIONAL_IN_TREE_MODULES = [
-    # keep sorted
-    "drivers/i2c/i2c-dev.ko",
-    "drivers/irqchip/msm_show_resume_irq.ko",
-    "drivers/watchdog/softdog.ko",
-]
-
-# These modules are not required on sw5100 devices and
-# are disabled by the arch/arm64/configs/sw5100.fragment.
-SW5100_MODULES_EXCLUDE_LIST = [
-    # keep sorted
-    "drivers/power/supply/qcom/qpnp-smblite-main.ko",
-    "drivers/power/supply/qcom/qti-qbg-main.ko",
-    "drivers/remoteproc/qcom_rproc_slate.ko",
-    "drivers/rpmsg/qcom_glink_slatecom.ko",
-    "drivers/soc/qcom/slate_events_bridge.ko",
-    "drivers/soc/qcom/slate_events_bridge_rpmsg.ko",
-    "drivers/soc/qcom/slate_rsb.ko",
-    "drivers/soc/qcom/slatecom_event.ko",
-    "drivers/soc/qcom/slatecom_interface.ko",
-    "drivers/soc/qcom/slatecom_rpmsg.ko",
-    "drivers/soc/qcom/slatecom_spi.ko",
-    "drivers/soc/qcom/slatersb_rpmsg.ko",
-]
 
 SW5100_COMMON_EXTERNAL_MODULES = [
     "//private/msm-google/drivers/power/supply/qcom:qcom_battery_modules",
@@ -270,6 +253,16 @@ def _get_sw5100_in_tree_modules():
 
     return sw5100_modules
 
+def _generate_formatted_modules_blocklist(blocklisted_modules):
+    generated_blocklist = []
+
+    for module in blocklisted_modules:
+        module_name = module.removesuffix(".ko")
+        formatted_str = "blocklist {}".format(module_name)
+        generated_blocklist.append(formatted_str)
+
+    return generated_blocklist
+
 def define_sw5100_pixel_watch(
         name,
         device_build_config,
@@ -314,24 +307,23 @@ def define_sw5100_pixel_watch(
         device_tree_sources: A label that refers to all of the sources needed
             to compile the devicetree blob and overlays.
 
-        device_vendor_kernel_boot_modules: A file containing the list of
-            device-specific kernel modules that should be loaded during first
-            stage init. This file is concatenated with the following file:
+        device_vendor_kernel_boot_modules: A list of device-specific kernel modules that
+            should be loaded during first stage init. This list is concatenated with the
+            following:
 
-            `vendor_kernel_boot_modules.monaco`
-            `vendor_kernel_boot_modules.sw5100`
+            `vendor_kernel_boot_modules.monaco` (file)
+            `SW5100_VENDOR_KERNEL_BOOT_MODULES` (list)
 
-        device_vendor_kernel_boot_recovery_modules: A file containing the list of
-            device-specific kernel modules that should be loaded during first
-            stage init when booting into recovery mode. This list is concatenated
-            with the following file:
+        device_vendor_kernel_boot_recovery_modules: A list of device-specific kernel modules
+            that should be loaded during first stage init when booting into recovery mode.
+            This list is concatenated with the following:
 
-            `vendor_kernel_boot_modules.monaco`
-            `vendor_kernel_boot_modules.sw5100`
-            `device_vendor_kernel_boot_modules`
-            `vendor_kernel_boot_recovery_modules.sw5100`
+            `vendor_kernel_boot_modules.monaco` (file)
+            `SW5100_VENDOR_KERNEL_BOOT_MODULES` (list)
+            `device_vendor_kernel_boot_modules` (list)
+            `SW5100_VENDOR_KERNEL_BOOT_RECOVERY_MODULES` (list)
 
-        device_vendor_dlkm_blocklist: A file containing the list of modules
+        device_vendor_dlkm_blocklist: A list containing the modules
             that should be blocked from being loaded automatically during second
             stage init.
 
@@ -428,9 +420,6 @@ def define_sw5100_pixel_watch(
             "//private/google-modules/soc/msm:sw5100_sources",
             device_defconfig_fragment,
             device_tree_sources,
-            device_vendor_kernel_boot_modules,
-            device_vendor_kernel_boot_recovery_modules,
-            device_vendor_dlkm_blocklist,
         ],
         strip_modules = True,
     )
@@ -464,61 +453,80 @@ def define_sw5100_pixel_watch(
         external_modules_kernel_uapi_headers = SW5100_COMMON_EXTERNAL_MODULES_DDK_UAPI_HEADERS,
     )
 
+    write_file(
+        name = "sw5100_{}_vendor_kernel_boot_modules".format(device_name),
+        out = "vendor_kernel_boot_modules.sw5100_{}".format(device_name),
+        content = SW5100_VENDOR_KERNEL_BOOT_MODULES + device_vendor_kernel_boot_modules + [""],
+    )
+
     hermetic_genrule(
         name = "vendor_kernel_boot_modules.sw5100_{}-cat".format(device_name),
         srcs = [
             "//private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco",
-            "//private/google-modules/soc/msm:vendor_kernel_boot_modules.sw5100",
-            device_vendor_kernel_boot_modules,
+            ":sw5100_{}_vendor_kernel_boot_modules".format(device_name),
         ],
         cmd = """
             cat $(location //private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco) \\
-                $(location //private/google-modules/soc/msm:vendor_kernel_boot_modules.sw5100) \\
-                $(location {}) \\
+                $(location :sw5100_{}_vendor_kernel_boot_modules) \\
                 > $@
-        """.format(device_vendor_kernel_boot_modules),
+        """.format(
+            device_name,
+        ),
         outs = [
             "vendor_kernel_boot_modules.concat",
         ],
+    )
+
+    write_file(
+        name = "sw5100_{}_vendor_kernel_boot_charger_modules".format(device_name),
+        out = "vendor_kernel_boot_charger_modules.sw5100_{}".format(device_name),
+        content = SW5100_VENDOR_KERNEL_BOOT_CHARGER_MODULES + [""],
     )
 
     hermetic_genrule(
         name = "vendor_kernel_boot_charger_modules.sw5100_{}-cat".format(device_name),
         srcs = [
             "//private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco",
-            "//private/google-modules/soc/msm:vendor_kernel_boot_modules.sw5100",
-            device_vendor_kernel_boot_modules,
-            "//private/google-modules/soc/msm:vendor_kernel_boot_charger_modules.sw5100",
+            ":sw5100_{}_vendor_kernel_boot_modules".format(device_name),
+            ":sw5100_{}_vendor_kernel_boot_charger_modules".format(device_name),
         ],
         cmd = """
             cat $(location //private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco) \\
-                $(location //private/google-modules/soc/msm:vendor_kernel_boot_modules.sw5100) \\
-                $(location {}) \\
-                $(location //private/google-modules/soc/msm:vendor_kernel_boot_charger_modules.sw5100) \\
+                $(location :sw5100_{}_vendor_kernel_boot_modules) \\
+                $(location :sw5100_{}_vendor_kernel_boot_charger_modules) \\
                 > $@
-        """.format(device_vendor_kernel_boot_modules),
+        """.format(
+            device_name,
+            device_name,
+        ),
         outs = [
             "vendor_kernel_boot_charger_modules.concat",
         ],
+    )
+
+    write_file(
+        name = "sw5100_{}_vendor_kernel_boot_recovery_modules".format(device_name),
+        out = "vendor_kernel_boot_recovery_modules.sw5100_{}".format(device_name),
+        content = SW5100_VENDOR_KERNEL_BOOT_RECOVERY_MODULES +
+                  device_vendor_kernel_boot_recovery_modules + [""],
     )
 
     hermetic_genrule(
         name = "vendor_kernel_boot_recovery_modules.sw5100_{}-cat".format(device_name),
         srcs = [
             "//private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco",
-            "//private/google-modules/soc/msm:vendor_kernel_boot_modules.sw5100",
-            device_vendor_kernel_boot_modules,
-            "//private/google-modules/soc/msm:vendor_kernel_boot_recovery_modules.sw5100",
-            device_vendor_kernel_boot_recovery_modules,
+            ":sw5100_{}_vendor_kernel_boot_modules".format(device_name),
+            ":sw5100_{}_vendor_kernel_boot_recovery_modules".format(device_name),
         ],
         cmd = """
             cat $(location //private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco) \\
-                $(location //private/google-modules/soc/msm:vendor_kernel_boot_modules.sw5100) \\
-                $(location {}) \\
-                $(location //private/google-modules/soc/msm:vendor_kernel_boot_recovery_modules.sw5100) \\
-                $(location {}) \\
+                $(location :sw5100_{}_vendor_kernel_boot_modules) \\
+                $(location :sw5100_{}_vendor_kernel_boot_recovery_modules) \\
                 > $@
-        """.format(device_vendor_kernel_boot_modules, device_vendor_kernel_boot_recovery_modules),
+        """.format(
+            device_name,
+            device_name,
+        ),
         outs = [
             "vendor_kernel_boot_recovery_modules.concat",
         ],
@@ -530,17 +538,31 @@ def define_sw5100_pixel_watch(
         content = gki_mods,
     )
 
+    write_file(
+        name = "sw5100_vendor_dlkm_modules_list",
+        out = "vendor_dlkm_modules.sw5100",
+        content = [".*"] + [""],
+    )
+
+    write_file(
+        name = "sw5100_{}_vendor_dlkm_blocklist".format(device_name),
+        out = "vendor_dlkm_modules.sw5100_{}".format(device_name),
+        content = _generate_formatted_modules_blocklist(device_vendor_dlkm_blocklist),
+    )
+
     hermetic_genrule(
         name = "vendor_dlkm_blocklist.sw5100_{}-cat".format(device_name),
         srcs = [
             "//private/google-modules/soc/msm:vendor_dlkm.blocklist.monaco",
-            device_vendor_dlkm_blocklist,
+            ":sw5100_{}_vendor_dlkm_blocklist".format(device_name),
         ],
         cmd = """
             cat $(location //private/google-modules/soc/msm:vendor_dlkm.blocklist.monaco) \\
-                $(location {}) \\
+                $(location :sw5100_{}_vendor_dlkm_blocklist) \\
                 > $@
-        """.format(device_vendor_dlkm_blocklist),
+        """.format(
+            device_name,
+        ),
         outs = [
             "vendor_dlkm_blocklist.concat",
         ],
@@ -569,7 +591,7 @@ def define_sw5100_pixel_watch(
         system_dlkm_modules_list = ":system_dlkm_modules_list.sw5100_{}-cat".format(device_name),
         system_dlkm_props = "//private/google-modules/soc/msm:system_dlkm.props.sw5100",
         vendor_dlkm_modules_blocklist = ":vendor_dlkm_blocklist.sw5100_{}-cat".format(device_name),
-        vendor_dlkm_modules_list = "//private/google-modules/soc/msm:vendor_dlkm_modules.sw5100",
+        vendor_dlkm_modules_list = ":sw5100_vendor_dlkm_modules_list",
         vendor_dlkm_props = "//private/google-modules/soc/msm:vendor_dlkm.props.sw5100",
     )
 

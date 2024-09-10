@@ -114,12 +114,8 @@ exports_files(
         "build.config.sw5100",
         "system_dlkm.props.sw5100",
         "vendor_dlkm.blocklist.monaco",
-        "vendor_dlkm_modules.sw5100",
         "vendor_dlkm.props.sw5100",
-        "vendor_kernel_boot_charger_modules.sw5100",
         "vendor_kernel_boot_modules.monaco",
-        "vendor_kernel_boot_modules.sw5100",
-        "vendor_kernel_boot_recovery_modules.sw5100",
     ],
     visibility = [
         "//private/devices/google:__subpackages__",
