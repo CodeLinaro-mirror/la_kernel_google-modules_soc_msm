@@ -522,8 +522,8 @@ def define_sw5100_pixel_watch(
         build_vendor_kernel_boot = True,
         dedup_dlkm_modules = True,
         deps = [
-            "//prebuilts/boot-artifacts/selinux:file_contexts",
-            "//prebuilts/boot-artifacts/selinux:system_file_contexts",
+            "//private/google-modules/soc/msm/selinux:file_contexts",
+            "//private/google-modules/soc/msm/selinux:system_file_contexts",
         ],
         dtbo_srcs = [":sw5100_{}/".format(device_name) + file for file in dtb_overlays],
         kernel_build = ":sw5100_{}".format(device_name),
