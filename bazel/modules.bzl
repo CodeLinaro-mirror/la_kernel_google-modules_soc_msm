@@ -3,10 +3,6 @@
 """File containing information about kernel modules for sw5100 based devices."""
 
 load(
-    "//common:modules.bzl",
-    "get_gki_modules_list",
-)
-load(
     "//private/msm-google:monaco.bzl",
     "monaco_in_tree_modules",
 )
@@ -162,10 +158,13 @@ SW5100_VENDOR_DLKM_MODULES = [
     "wsa883x_dlkm.ko",
 ]
 
-# TODO: b/332778427 - [GKI/Internal]: Prevent unnecessary GKI modules from being loaded
-#
-# Use all GKI modules for now. This needs to be trimmed down.
-SW5100_COMMON_GKI_MODULES = get_gki_modules_list("arm64")
+SW5100_COMMON_GKI_MODULES = [
+    # keep sorted
+    "drivers/block/zram/zram.ko",
+    "mm/zsmalloc.ko",
+    "net/rfkill/rfkill.ko",
+    "net/tipc/tipc.ko",
+]
 
 def get_sw5100_in_tree_modules():
     """Generates a list of all in-tree modules for sw5100 based devices.
