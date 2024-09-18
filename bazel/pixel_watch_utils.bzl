@@ -39,11 +39,11 @@ load(
     "monaco_in_tree_modules",
 )
 load(
-    ":merged_files_and_string_list.bzl",
+    ":bazel/merged_files_and_string_list.bzl",
     "merged_files_and_string_list",
 )
 load(
-    ":modules.bzl",
+    ":bazel/modules.bzl",
     "SW5100_ADDITIONAL_IN_TREE_MODULES",
     "SW5100_MODULES_EXCLUDE_LIST",
     "SW5100_VENDOR_DLKM_MODULES",
