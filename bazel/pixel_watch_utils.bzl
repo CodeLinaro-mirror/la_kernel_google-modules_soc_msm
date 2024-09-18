@@ -15,11 +15,6 @@ load(
     "copy_to_dist_dir",
 )
 load(
-    "//build/kernel/kleaf:hermetic_tools.bzl",
-    "hermetic_genrule",
-    "hermetic_toolchain",
-)
-load(
     "//build/kernel/kleaf:kernel.bzl",
     "kernel_abi",
     "kernel_build",
@@ -39,6 +34,14 @@ load(
     "monaco_in_tree_modules",
 )
 load(
+    ":bazel/extracted_system_dlkm.bzl",
+    "extracted_system_dlkm",
+)
+load(
+    ":bazel/merged_external_kernel_modules_uapi_headers.bzl",
+    "merged_external_kernel_modules_uapi_headers",
+)
+load(
     ":bazel/merged_files_and_string_list.bzl",
     "merged_files_and_string_list",
 )
@@ -50,6 +53,10 @@ load(
     "SW5100_VENDOR_KERNEL_BOOT_CHARGER_MODULES",
     "SW5100_VENDOR_KERNEL_BOOT_MODULES",
     "SW5100_VENDOR_KERNEL_BOOT_RECOVERY_MODULES",
+)
+load(
+    ":bazel/nocheck_defconfig_fragment.bzl",
+    "nocheck_defconfig_fragment",
 )
 
 KERNEL_DIR = "private/msm-google"
@@ -93,154 +100,6 @@ SW5100_COMMON_EXTERNAL_MODULES_DDK_UAPI_HEADERS = [
 #
 # Use all GKI modules for now. This needs to be trimmed down.
 SW5100_COMMON_GKI_MODULES = get_gki_modules_list("arm64")
-
-def _extracted_system_dlkm(ctx):
-    hermetic_tools = hermetic_toolchain.get(ctx)
-
-    inputs = []
-
-    system_dlkm_archive = None
-    for f in ctx.files.images:
-        if f.basename == "system_dlkm_staging_archive.tar.gz":
-            inputs.append(f)
-            system_dlkm_archive = f
-            break
-
-    outs = []
-    for m in ctx.attr.gki_modules:
-        outs.append(ctx.actions.declare_file(m))
-    common_outs = outs[0].dirname
-
-    intermediates_dir = paths.join(
-        ctx.bin_dir.path,
-        paths.dirname(ctx.build_file_path),
-        ctx.attr.name + "_intermediates",
-    )
-
-    command = hermetic_tools.setup
-    command += """
-        # Extract GKI modules
-        mkdir -p {intermediates_dir}
-
-        tar xf {system_dlkm_archive} -C {intermediates_dir}
-        find {intermediates_dir} -name '*.ko' -exec cp -t {common_outs} {{}} \\+
-
-        # Verify the outputs. We don't care if there are more modules extracted
-        # than used. For example, we don't use zram.ko.
-        all_modules=({all_modules})
-        for m in "${{all_modules[@]}}"; do
-            if ! [[ -f "{common_outs}/${{m}}" ]]; then
-                echo "${{m}} is missing from $(basename {system_dlkm_archive})" >&2
-                exit 1
-            fi
-        done
-    """.format(
-        all_modules = " ".join([m.basename for m in outs]),
-        common_outs = common_outs,
-        system_dlkm_archive = system_dlkm_archive.path,
-        intermediates_dir = intermediates_dir,
-    )
-
-    ctx.actions.run_shell(
-        mnemonic = "ExtractedSystemDlkm",
-        inputs = inputs,
-        outputs = outs,
-        tools = hermetic_tools.deps,
-        progress_message = "Extracting GKI modules",
-        command = command,
-    )
-
-    return [DefaultInfo(files = depset(outs))]
-
-extracted_system_dlkm = rule(
-    doc = """Extracts the system_dlkm archive so that they can be copied to the dist_dir""",
-    implementation = _extracted_system_dlkm,
-    attrs = {
-        "images": attr.label(
-            doc = "The kernel_images target that contains the system_dlkm archive.",
-            allow_files = True,
-            mandatory = True,
-        ),
-        "gki_modules": attr.string_list(
-            doc = "A list of GKI modules",
-            allow_empty = False,
-            mandatory = True,
-        ),
-    },
-    toolchains = [hermetic_toolchain.type],
-)
-
-def _merged_external_kernel_modules_uapi_headers(ctx):
-    hermetic_tools = hermetic_toolchain.get(ctx)
-
-    # Using "kernel-uapi-headers.tar.gz" to remain compatible
-    # with the existing tarball name.
-    out_uapi_headers_tarball_name = "kernel-uapi-headers.tar.gz"
-    out_file = ctx.actions.declare_file(out_uapi_headers_tarball_name)
-    inputs = []
-    outputs = [out_file]
-
-    for f in ctx.files.merged_kernel_uapi_headers:
-        if f.basename == "kernel-uapi-headers.tar.gz":
-            inputs.append(f)
-
-    for f in ctx.files.external_modules_kernel_uapi_headers:
-        if f.basename.endswith("uapi-headers.tar.gz"):
-            inputs.append(f)
-
-    intermediates_dir = paths.join(
-        ctx.bin_dir.path,
-        paths.dirname(ctx.build_file_path),
-        ctx.attr.name + "_intermediates",
-    )
-
-    command = hermetic_tools.setup
-    command += """
-        # Extract all UAPI headers
-        mkdir -p {intermediates_dir}
-
-        all_uapi_headers_archives=({all_uapi_headers_archives})
-
-        # Unpack and repack all archives to combine them
-        for archive in "${{all_uapi_headers_archives[@]}}"; do
-            tar xf ${{archive}} -C {intermediates_dir}
-        done
-
-        tar czf {out_name} -C {intermediates_dir} usr
-    """.format(
-        intermediates_dir = intermediates_dir,
-        all_uapi_headers_archives = " ".join([archive.path for archive in inputs]),
-        out_name = out_file.path,
-    )
-
-    ctx.actions.run_shell(
-        mnemonic = "MergedExternalKernelModulesUAPIHeaders",
-        inputs = inputs,
-        outputs = outputs,
-        tools = hermetic_tools.deps,
-        progress_message = "Merging external kernel modules UAPI headers",
-        command = command,
-    )
-
-    return [DefaultInfo(files = depset(outputs))]
-
-merged_external_kernel_modules_uapi_headers = rule(
-    doc = """Merges the UAPI headers from external modules with the UAPI headers from the kernel""",
-    implementation = _merged_external_kernel_modules_uapi_headers,
-    attrs = {
-        "merged_kernel_uapi_headers": attr.label(
-            doc = "The UAPI headers from the core-kernel and in-tree UAPI headers merged together.",
-            allow_files = True,
-            mandatory = True,
-        ),
-        "external_modules_kernel_uapi_headers": attr.label_list(
-            doc = "A list of labels referring to ddk_uapi_headers() targets for external modules.",
-            allow_files = True,
-            mandatory = True,
-        ),
-    },
-    toolchains = [hermetic_toolchain.type],
-)
 
 def _get_sw5100_in_tree_modules():
     sw5100_modules = []
@@ -362,43 +221,11 @@ def define_sw5100_pixel_watch(
         ],
     )
 
-    # Create a copy of the monaco_gki.fragment file and find out which
-    # defconfig options will be overridden by sw5100.fragment. Then,
-    # insert "# nocheck: ..." lines into each of those lines, and
-    # use the copy when combining the defconfig fragments together.
-    #
-    # This achieves the following:
-    #
-    # 1. The build tools will ignore checking to see if a config
-    # is ultimately set as expected. This is desirable since the
-    # state of the config matters on the order in which the defconfig
-    # fragments are applied.
-    #
-    # 2. The original monaco_gki.fragment file does not need to be
-    # modified.
-    hermetic_genrule(
+    nocheck_defconfig_fragment(
         name = "monaco_gki_fragment_generated",
-        srcs = [
-            "//private/google-modules/soc/msm:monaco_gki_fragment",
+        base_defconfig_fragment_file = "//private/google-modules/soc/msm:monaco_gki_fragment",
+        overlay_defconfig_fragment_files = [
             "//private/google-modules/soc/msm:sw5100_gki_fragment",
-        ],
-        cmd = """
-              cp $(location //private/google-modules/soc/msm:monaco_gki_fragment) $@
-
-              config_set="s/^(CONFIG_\\w*)=.*/\\1/p"
-              config_not_set="s/^# (CONFIG_\\w*) is not set$$/\\1/p"
-              configs=$$(sed -n -E -e "$${config_set}" -e "$${config_not_set}" $@)
-
-              for config in $${configs}; do
-                if grep -q $${config} -- $(location //private/google-modules/soc/msm:sw5100_gki_fragment); then
-                  new_config_set="s/(^$${config}=.*)/\\1 # nocheck: Overridden by sw5100.fragment/"
-                  new_config_not_set="s/(^# "$${config}" is not set$$)/\\1 # nocheck: Overridden by sw5100.fragment/"
-                  sed -E -i -e "$${new_config_set}" -e "$${new_config_not_set}" $@
-                fi
-              done
-        """,
-        outs = [
-            "monaco_gki.fragment.generated",
         ],
     )
 
