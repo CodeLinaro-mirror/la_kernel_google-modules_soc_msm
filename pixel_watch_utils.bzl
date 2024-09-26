@@ -55,7 +55,6 @@ load(
 KERNEL_DIR = "private/msm-google"
 
 SW5100_COMMON_EXTERNAL_MODULES = [
-    "//private/msm-google/drivers/power/supply/qcom:qcom_battery_modules",
     "//private/msm-google-modules/audio:monaco_gki_modules",
     "//private/msm-google-modules/dataipa:monaco_gki_modules",
     "//private/msm-google-modules/datarmnet:monaco_gki_modules",
@@ -75,6 +74,7 @@ SW5100_COMMON_EXTERNAL_MODULES = [
     "//private/google-modules/nanohub",
     "//private/google-modules/nfc/nxp/snxxx:nfc_modules",
     "//private/google-modules/soc/msm/debug_kinfo",
+    "//private/google-modules/soc/msm/drivers/power/supply/qcom:qcom_battery_modules",
     "//private/google-modules/soc/msm/drivers/extcon/google:extcon-shim",
     "//private/google-modules/soc/msm/drivers/power/supply/google:google-smblite-hvdcp",
     "//private/google-modules/soc/msm/restart_debug",
@@ -424,8 +424,8 @@ def define_sw5100_pixel_watch(
         outs = dtbs + dtb_overlays,
         srcs = [
             "//{}:kernel_aarch64_sources".format(KERNEL_DIR),
-            "//private/msm-google/drivers/power/supply/qcom:qcom_battery_modules.kconfig",
-            "//private/msm-google/drivers/power/supply/qcom:qcom_battery_modules.makefile",
+            "//private/google-modules/soc/msm/drivers/power/supply/qcom:qcom_battery_modules.kconfig",
+            "//private/google-modules/soc/msm/drivers/power/supply/qcom:qcom_battery_modules.makefile",
             "//private/google-modules/soc/msm:sw5100_sources",
             device_defconfig_fragment,
             device_tree_sources,

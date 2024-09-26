@@ -5,7 +5,7 @@
 
 # Used for gvotable.h and smblite includes
 EXTRA_CFLAGS += -I$(KERNEL_SRC)/../google-modules/bms
-EXTRA_CFLAGS += -I$(KERNEL_SRC)/drivers/power/supply/qcom
+EXTRA_CFLAGS += -I$(KERNEL_SRC)/../google-modules/soc/msm/drivers/power/supply/qcom
 
 EXTRA_CFLAGS += -DDYNAMIC_DEBUG_MODULE
 

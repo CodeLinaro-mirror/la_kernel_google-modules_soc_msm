@@ -11,7 +11,7 @@ kernel_module(
         "Kbuild",
         "google-smblite-hvdcp.c",
         "//private/google-modules/bms/misc:headers",
-        "//private/msm-google/drivers/power/supply/qcom:qcom_battery_headers",
+        "//private/google-modules/soc/msm/drivers/power/supply/qcom:qcom_battery_headers",
     ],
     outs = [
         "google-smblite-hvdcp.ko",
@@ -22,6 +22,6 @@ kernel_module(
     ],
     deps = [
         "//private/google-modules/bms/misc:bms-misc",
-        "//private/msm-google/drivers/power/supply/qcom:qcom_battery_modules",
+        "//private/google-modules/soc/msm/drivers/power/supply/qcom:qcom_battery_modules",
     ],
 )

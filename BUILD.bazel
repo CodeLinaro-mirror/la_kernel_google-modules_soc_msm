@@ -102,7 +102,6 @@ label_flag(
         "//private/devices/google:__subpackages__",
         "//private/google-modules:__subpackages__",
         "//private/msm-google-modules:__subpackages__",
-        "//private/msm-google/drivers/power/supply/qcom:__pkg__",
     ],
 )
 
