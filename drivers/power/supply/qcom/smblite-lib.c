@@ -3252,7 +3252,7 @@ int smblite_lib_enable_apsd(struct smb_charger *chg, bool enable)
 				enable ? BC1P2_SRC_DETECT_BIT : 0);
 	if (ret != 0)
 		smblite_lib_err(chg, "Couldn't %s APSD (ret=%d)\n",
-				enable ? "enable" : "disable");
+				enable ? "enable" : "disable", ret);
 
 	mutex_unlock(&chg->dpdm_lock);
 

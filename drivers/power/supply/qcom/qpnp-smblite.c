@@ -1521,6 +1521,7 @@ static void smblite_set_sw_voter_if_needed(struct smblite *chip)
 			max_ua = SDP_CURRENT_UA;
 			break;
 		}
+		fallthrough;
 	default:
 		max_ua = DCP_CURRENT_UA;
 	}
