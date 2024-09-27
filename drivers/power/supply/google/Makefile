@@ -11,7 +11,7 @@ EXTRA_CFLAGS += -DDYNAMIC_DEBUG_MODULE
 
 # Used for gvotable.ko and qpnp-smblite-main.ko
 EXTRA_SYMBOLS += $(OUT_DIR)/../google-modules/bms/misc/Module.symvers
-EXTRA_SYMBOLS += $(OUT_DIR)/drivers/power/supply/qcom/Module.symvers
+EXTRA_SYMBOLS += $(OUT_DIR)/../google-modules/soc/msm/drivers/power/supply/qcom/Module.symvers
 
 all:
 	$(MAKE) -C $(KERNEL_SRC) M=$(M) $(KBUILD_OPTIONS) EXTRA_CFLAGS="$(EXTRA_CFLAGS)" KBUILD_EXTRA_SYMBOLS="$(EXTRA_SYMBOLS)" modules
