@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 // base on: monaco.dtsi
 
-#include <bindings/google,hsuart.h>
 #include "../vendor/qcom/monaco.dtsi"
 #include "../audio-devicetree/monaco-audio.dtsi"
 #include "../audio-devicetree/monaco-audio-overlay.dtsi"
@@ -13,9 +12,11 @@
 #include "sw5100-qupv3.dtsi"
 #include "sw5100-sdhc.dtsi"
 
-&aliases {
-	hsuart1 = &HSUART1;
-	i2c0 = &qupv3_se0_i2c;
+/ {
+	aliases: aliases {
+		hsuart1 = &qupv3_se7_2uart_b;
+		i2c0 = &qupv3_se0_i2c;
+	};
 };
 
 &firmware {
