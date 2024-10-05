@@ -3,6 +3,15 @@
 load(
     "//build/kernel/kleaf:kernel.bzl",
     "ddk_headers",
+    "kernel_build_config",
+)
+load(
+    ":bazel/nocheck_defconfig_fragment.bzl",
+    "nocheck_defconfig_fragment",
+)
+load(
+    ":bazel/pixel_watch_utils.bzl",
+    "KERNEL_DIR",
 )
 
 filegroup(
@@ -102,6 +111,30 @@ label_flag(
         "//private/devices/google:__subpackages__",
         "//private/google-modules:__subpackages__",
         "//private/msm-google-modules:__subpackages__",
+    ],
+)
+
+kernel_build_config(
+    name = "build.config.sw5100.generated",
+    srcs = [
+        # do not sort
+        "//private/google-modules/soc/msm:build.config.sw5100",
+        "//{}:build.config.common".format(KERNEL_DIR),
+        "//{}:build.config.aarch64".format(KERNEL_DIR),
+    ],
+    visibility = [
+        "//private/devices/google:__subpackages__",
+    ],
+)
+
+nocheck_defconfig_fragment(
+    name = "monaco_gki_fragment_generated",
+    base_defconfig_fragment_file = "//private/google-modules/soc/msm:monaco_gki_fragment",
+    overlay_defconfig_fragment_files = [
+        "//private/google-modules/soc/msm:sw5100_gki_fragment",
+    ],
+    visibility = [
+        "//private/devices/google:__subpackages__",
     ],
 )
 

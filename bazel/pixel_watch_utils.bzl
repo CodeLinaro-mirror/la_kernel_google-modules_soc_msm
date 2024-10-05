@@ -18,7 +18,6 @@ load(
     "//build/kernel/kleaf:kernel.bzl",
     "kernel_abi",
     "kernel_build",
-    "kernel_build_config",
     "kernel_images",
     "kernel_module_group",
     "kernel_modules_install",
@@ -53,10 +52,6 @@ load(
     "SW5100_VENDOR_KERNEL_BOOT_CHARGER_MODULES",
     "SW5100_VENDOR_KERNEL_BOOT_MODULES",
     "SW5100_VENDOR_KERNEL_BOOT_RECOVERY_MODULES",
-)
-load(
-    ":bazel/nocheck_defconfig_fragment.bzl",
-    "nocheck_defconfig_fragment",
 )
 
 KERNEL_DIR = "private/msm-google"
@@ -123,8 +118,6 @@ def _format_modules_blocklist_to_string_list(modules_blocklist):
 
 def define_sw5100_pixel_watch(
         name,
-        device_build_config,
-        device_defconfig_fragment,
         device_external_modules,
         device_gki_modules,
         device_tree_sources,
@@ -151,10 +144,6 @@ def define_sw5100_pixel_watch(
 
     Args:
         name: The name of the device.
-
-        device_build_config: The device-specific build config file.
-
-        device_defconfig_fragment: A device-specific GKI defconfig fragment file.
 
         device_external_modules: A list containing the device-specific external
             modules.
@@ -210,35 +199,15 @@ def define_sw5100_pixel_watch(
     ext_mods = SW5100_COMMON_EXTERNAL_MODULES + device_external_modules
     gki_mods = SW5100_COMMON_GKI_MODULES + device_gki_modules
 
-    kernel_build_config(
-        name = "build.config.sw5100_{}.generated".format(device_name),
-        srcs = [
-            # do not sort
-            "//private/google-modules/soc/msm:build.config.sw5100",
-            "//{}:build.config.common".format(KERNEL_DIR),
-            "//{}:build.config.aarch64".format(KERNEL_DIR),
-            device_build_config,
-        ],
-    )
-
-    nocheck_defconfig_fragment(
-        name = "monaco_gki_fragment_generated",
-        base_defconfig_fragment_file = "//private/google-modules/soc/msm:monaco_gki_fragment",
-        overlay_defconfig_fragment_files = [
-            "//private/google-modules/soc/msm:sw5100_gki_fragment",
-        ],
-    )
-
     kernel_build(
         name = "sw5100_{}".format(device_name),
         base_kernel = "//common:kernel_aarch64_download_or_build",
-        build_config = ":build.config.sw5100_{}.generated".format(device_name),
+        build_config = "//private/google-modules/soc/msm:build.config.sw5100.generated",
         collect_unstripped_modules = True,
         defconfig_fragments = [
             # do not sort
-            ":monaco_gki_fragment_generated",
+            "//private/google-modules/soc/msm:monaco_gki_fragment_generated",
             "//private/google-modules/soc/msm:sw5100_gki_fragment",
-            device_defconfig_fragment,
         ],
         dtstree = dtstree_target,
         kconfig_ext = "//private/google-modules/soc/msm:sw5100_kconfig_ext",
@@ -254,7 +223,6 @@ def define_sw5100_pixel_watch(
             "//private/google-modules/soc/msm/drivers/power/supply/qcom:qcom_battery_modules.kconfig",
             "//private/google-modules/soc/msm/drivers/power/supply/qcom:qcom_battery_modules.makefile",
             "//private/google-modules/soc/msm:sw5100_sources",
-            device_defconfig_fragment,
             device_tree_sources,
         ],
         strip_modules = True,
