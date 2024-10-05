@@ -116,23 +116,64 @@ def _format_modules_blocklist_to_string_list(modules_blocklist):
 
     return output_list
 
+def sw5100_pixel_watch_dtbo_image(
+        name,
+        dtstree,
+        dtb_overlays):
+    """Generates the rules for a kernel_images() target that builds a dtbo.img
+
+    This macro can be used for generating the dtbo.img for a specific device.
+    It defines kernel_build(), kernel_modules_install(), and kernel_images()
+    targets which are all used to form a dtbo.img.
+
+    Args:
+        name: The name of the device.
+
+        dtstree: A label referring to a kernel_dtstree() target.
+
+        dtb_overlays: A list containing the names of the overlays.
+    """
+    kernel_build(
+        name = "{}_overlays".format(name),
+        build_config = "//private/google-modules/soc/msm:build.config.sw5100.generated",
+        dtstree = dtstree,
+        make_goals = [
+            "dtbs",
+        ],
+        outs = dtb_overlays,
+        srcs = [
+            "//{}:kernel_aarch64_sources".format(KERNEL_DIR),
+        ],
+    )
+
+    kernel_modules_install(
+        name = "empty_modules_install",
+    )
+
+    kernel_images(
+        name = name,
+        build_dtbo = True,
+        dtbo_srcs = [":{}_overlays/".format(name) + overlay for overlay in dtb_overlays],
+        kernel_build = "{}_overlays".format(name),
+        kernel_modules_install = ":empty_modules_install",
+    )
+
 def define_sw5100_pixel_watch(
         name,
         device_external_modules,
         device_gki_modules,
-        device_tree_sources,
         device_vendor_kernel_boot_modules,
         device_vendor_kernel_boot_recovery_modules,
         device_vendor_dlkm_blocklist,
         device_vendor_dlkm_modules,
-        dtb_overlays,
-        dtbs,
-        dtstree_target):
+        dtbo_image,
+        dtbs):
     """Generates the rules to build kernel artifacts for sw5100 based devices.
 
     This macro generates the rules to compile the kernel, kernel modules,
-    devicetree blob, devicetree overlays, and kernel images (e.g. boot.img,
-    dtbo.img, vendor_kernel_boot.img, etc).
+    devicetree blob, and kernel images (e.g. boot.img, vendor_kernel_boot.img,
+    etc). The dtbo.img label is provided by the caller and added to the
+    distribution targets.
 
     The macro also generates the rules to merge the UAPI headers from the GKI
     kernel under common/, the private/msm-google tree and the kernel modules,
@@ -151,9 +192,6 @@ def define_sw5100_pixel_watch(
         device_gki_modules: A device-specific list of GKI modules that is needed
             for the device. This list is concatenated with the SW5100_COMMON_GKI_MODULES
             list.
-
-        device_tree_sources: A label that refers to all of the sources needed
-            to compile the devicetree blob and overlays.
 
         device_vendor_kernel_boot_modules: A list of device-specific kernel modules that
             should be loaded during first stage init. This list is concatenated with the
@@ -184,15 +222,11 @@ def define_sw5100_pixel_watch(
             All modules not loaded in first stage init that need to be loaded
             after that should be part of this list.
 
-        dtb_overlays: A list of the names of the overlays. The names should
-            be relative to the base directory of the devicetree source for the
-            device.
+        dtbo_image: A label to a kernel_images() target used for building the
+        dtbo.img for the device.
 
         dtbs: A list of the base dtbs for the device. The names should be
             relative to the base directory of the devicetree source for the device.
-
-        dtstree_target: A label referring to the `kernel_dtstree()` target
-            for the device-specific devicetree.
     """
 
     device_name = name
@@ -209,7 +243,7 @@ def define_sw5100_pixel_watch(
             "//private/google-modules/soc/msm:monaco_gki_fragment_generated",
             "//private/google-modules/soc/msm:sw5100_gki_fragment",
         ],
-        dtstree = dtstree_target,
+        dtstree = "//private/google-modules/soc/msm:sw5100.dt",
         kconfig_ext = "//private/google-modules/soc/msm:sw5100_kconfig_ext",
         kmi_symbol_list = "//common:android/abi_gki_aarch64_pixel_watch",
         make_goals = [
@@ -217,13 +251,12 @@ def define_sw5100_pixel_watch(
             "dtbs",
         ],
         module_outs = _get_sw5100_in_tree_modules(),
-        outs = dtbs + dtb_overlays,
+        outs = dtbs,
         srcs = [
             "//{}:kernel_aarch64_sources".format(KERNEL_DIR),
             "//private/google-modules/soc/msm/drivers/power/supply/qcom:qcom_battery_modules.kconfig",
             "//private/google-modules/soc/msm/drivers/power/supply/qcom:qcom_battery_modules.makefile",
             "//private/google-modules/soc/msm:sw5100_sources",
-            device_tree_sources,
         ],
         strip_modules = True,
     )
@@ -310,7 +343,6 @@ def define_sw5100_pixel_watch(
         name = "sw5100_{}_images".format(device_name),
         base_kernel_images = "//common:kernel_aarch64_images_download_or_build",
         build_boot = False,
-        build_dtbo = True,
         build_initramfs = True,
         build_system_dlkm = True,
         build_vendor_dlkm = True,
@@ -320,7 +352,6 @@ def define_sw5100_pixel_watch(
             "//private/google-modules/soc/msm/selinux:file_contexts",
             "//private/google-modules/soc/msm/selinux:system_file_contexts",
         ],
-        dtbo_srcs = [":sw5100_{}/".format(device_name) + file for file in dtb_overlays],
         kernel_build = ":sw5100_{}".format(device_name),
         kernel_modules_install = ":sw5100_{}_modules_install".format(device_name),
         modules_list = ":vendor_kernel_boot_modules.sw5100_{}-cat".format(device_name),
@@ -342,6 +373,7 @@ def define_sw5100_pixel_watch(
         "//common:kernel_aarch64_download_or_build",
         "//common:kernel_aarch64_headers_download_or_build",
         "//common:kernel_aarch64_gki_artifacts_download_or_build",
+        dtbo_image,
     ]
 
     if len(gki_mods) > 0:

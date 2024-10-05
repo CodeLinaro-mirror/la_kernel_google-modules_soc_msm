@@ -4,6 +4,7 @@ load(
     "//build/kernel/kleaf:kernel.bzl",
     "ddk_headers",
     "kernel_build_config",
+    "kernel_dtstree",
 )
 load(
     ":bazel/nocheck_defconfig_fragment.bzl",
@@ -133,6 +134,17 @@ nocheck_defconfig_fragment(
     overlay_defconfig_fragment_files = [
         "//private/google-modules/soc/msm:sw5100_gki_fragment",
     ],
+    visibility = [
+        "//private/devices/google:__subpackages__",
+    ],
+)
+
+kernel_dtstree(
+    name = "sw5100.dt",
+    srcs = glob([
+        "arch/arm64/boot/dts/**",
+    ]) + [":sw5100.dt-bindings"],
+    makefile = "arch/arm64/boot/dts/google/Makefile",
     visibility = [
         "//private/devices/google:__subpackages__",
     ],
