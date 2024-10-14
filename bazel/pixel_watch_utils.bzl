@@ -17,6 +17,7 @@ load(
 load(
     "@rules_pkg//pkg:mappings.bzl",
     "pkg_files",
+    "strip_prefix",
 )
 load(
     "//build/kernel/kleaf:kernel.bzl",
@@ -221,6 +222,20 @@ def sw5100_pixel_watch_dist(
         vendor_dlkm_props = "//private/google-modules/soc/msm:vendor_dlkm.props.sw5100",
     )
 
+    # TODO: b/373441547 - [GKI/Internal]: Remove device-specific files from out/sw5100
+    #
+    # Temporary copy device-specific images to out/sw5100 until testing
+    # scripts have migrated to picking up these images from
+    # out/sw5100/$device_name.
+    pkg_files(
+        name = "{}_files_flat".format(name),
+        srcs = [
+            ":{}_images".format(name),
+            dtbo_image,
+        ],
+        prefix = strip_prefix.files_only(),
+    )
+
     pkg_files(
         name = "{}_files".format(name),
         srcs = [
@@ -235,6 +250,7 @@ def sw5100_pixel_watch_dist(
         srcs = [
             "//private/google-modules/soc/msm:sw5100_pkg_files",
             ":{}_files".format(name),
+            ":{}_files_flat".format(name),
         ],
         destdir = "out/sw5100",
     )
