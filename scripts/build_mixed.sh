@@ -15,6 +15,16 @@ export GKI_PREBUILTS_DIR
 
 BUILD_KERNEL=${BUILD_KERNEL:-1}
 
+function gki_prebuilts_in_use() {
+  if [[ "${BUILD_KERNEL}" == 1 ]] || [[ -n "${NO_USE_GKI}" ]] || \
+     [[ -n "${NO_SYMBOL_TRIMMING}" ]] || \
+     [[ -n "${DISABLE_SYMBOL_TRIMMING}" ]]; then
+    return 1
+  fi
+
+  return 0
+}
+
 function check_dirty_common() {
   local device_name=$(echo ${DEVICE_BAZEL_DIST_TARGET} | cut -d '/' -f6 | cut -d ':' -f1)
   local gki_artifacts_dir="out/${device_name}/dist"
@@ -84,6 +94,6 @@ fi
 
 tools/bazel run ${BAZEL_PARAMETERS} ${DEVICE_BAZEL_DIST_TARGET} "$@"
 
-if [[ "${BUILD_KERNEL}" != 1 ]]; then
+if gki_prebuilts_in_use ; then
   check_dirty_common
 fi
