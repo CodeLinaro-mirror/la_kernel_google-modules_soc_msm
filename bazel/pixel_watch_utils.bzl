@@ -70,7 +70,7 @@ def sw5100_pixel_watch_dtbo_image(
     """
     kernel_build(
         name = "{}_overlays".format(name),
-        build_config = "//private/google-modules/soc/msm:build.config.sw5100.generated",
+        build_config = Label(":build.config.sw5100.generated"),
         dtstree = dtstree,
         make_goals = [
             "dtbs",
@@ -89,7 +89,7 @@ def sw5100_pixel_watch_dtbo_image(
         name = name,
         build_dtbo = True,
         dtbo_srcs = [":{}_overlays/".format(name) + overlay for overlay in dtb_overlays],
-        kernel_build = "{}_overlays".format(name),
+        kernel_build = ":{}_overlays".format(name),
         kernel_modules_install = ":empty_modules_install",
     )
 
@@ -157,7 +157,7 @@ def sw5100_pixel_watch_dist(
     merged_files_and_string_list(
         name = "{}_vendor_kernel_boot_modules.cat".format(name),
         merge_files = [
-            "//private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco",
+            Label(":vendor_kernel_boot_modules.monaco"),
         ],
         extra_lines = SW5100_VENDOR_KERNEL_BOOT_MODULES + device_vendor_kernel_boot_modules,
     )
@@ -165,7 +165,7 @@ def sw5100_pixel_watch_dist(
     merged_files_and_string_list(
         name = "{}_vendor_kernel_boot_charger_modules.cat".format(name),
         merge_files = [
-            "//private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco",
+            Label(":vendor_kernel_boot_modules.monaco"),
             ":{}_vendor_kernel_boot_modules.cat".format(name),
         ],
         extra_lines = SW5100_VENDOR_KERNEL_BOOT_CHARGER_MODULES,
@@ -174,7 +174,7 @@ def sw5100_pixel_watch_dist(
     merged_files_and_string_list(
         name = "{}_vendor_kernel_boot_recovery_modules.cat".format(name),
         merge_files = [
-            "//private/google-modules/soc/msm:vendor_kernel_boot_modules.monaco",
+            Label(":vendor_kernel_boot_modules.monaco"),
             ":{}_vendor_kernel_boot_modules.cat".format(name),
         ],
         extra_lines = SW5100_VENDOR_KERNEL_BOOT_RECOVERY_MODULES +
@@ -192,7 +192,7 @@ def sw5100_pixel_watch_dist(
     merged_files_and_string_list(
         name = "{}_vendor_dlkm_blocklist.cat".format(name),
         merge_files = [
-            "//private/google-modules/soc/msm:vendor_dlkm.blocklist.monaco",
+            Label(":vendor_dlkm.blocklist.monaco"),
         ],
         extra_lines = _format_modules_blocklist_to_string_list(device_vendor_dlkm_blocklist),
     )
@@ -207,19 +207,19 @@ def sw5100_pixel_watch_dist(
         build_vendor_kernel_boot = True,
         dedup_dlkm_modules = True,
         deps = [
-            "//private/google-modules/soc/msm/selinux:file_contexts",
-            "//private/google-modules/soc/msm/selinux:system_file_contexts",
+            Label("selinux/file_contexts"),
+            Label("selinux/system_file_contexts"),
         ],
-        kernel_build = "//private/google-modules/soc/msm:sw5100",
-        kernel_modules_install = "//private/google-modules/soc/msm:sw5100_modules_install",
+        kernel_build = Label(":sw5100"),
+        kernel_modules_install = Label(":sw5100_modules_install"),
         modules_list = ":{}_vendor_kernel_boot_modules.cat".format(name),
         modules_charger_list = ":{}_vendor_kernel_boot_charger_modules.cat".format(name),
         modules_recovery_list = ":{}_vendor_kernel_boot_recovery_modules.cat".format(name),
-        system_dlkm_modules_list = "//private/google-modules/soc/msm:sw5100_system_dlkm_modules_list",
-        system_dlkm_props = "//private/google-modules/soc/msm:system_dlkm.props.sw5100",
+        system_dlkm_modules_list = Label(":sw5100_system_dlkm_modules_list"),
+        system_dlkm_props = Label("system_dlkm.props.sw5100"),
         vendor_dlkm_modules_blocklist = ":{}_vendor_dlkm_blocklist.cat".format(name),
         vendor_dlkm_modules_list = ":{}_vendor_dlkm_modules_list".format(name),
-        vendor_dlkm_props = "//private/google-modules/soc/msm:vendor_dlkm.props.sw5100",
+        vendor_dlkm_props = Label("vendor_dlkm.props.sw5100"),
     )
 
     # TODO: b/373441547 - [GKI/Internal]: Remove device-specific files from out/sw5100
@@ -248,7 +248,7 @@ def sw5100_pixel_watch_dist(
     pkg_install(
         name = name,
         srcs = [
-            "//private/google-modules/soc/msm:sw5100_pkg_files",
+            Label(":sw5100_pkg_files"),
             ":{}_files".format(name),
             ":{}_files_flat".format(name),
         ],

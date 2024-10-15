@@ -1,4 +1,0 @@
-exports_files([
-    "file_contexts",
-    "system_file_contexts",
-])
