@@ -30,6 +30,7 @@ SW5100_EXTERNAL_MODULES_TARGETS = [
     "//private/google-modules/soc/msm/restart_debug",
     "//private/google-modules/soc/msm/wlan_mac",
     "//private/google-modules/sound/mcu_mic_codec",
+    "//private/google-modules/touch/common:wear_touch_interface",
     "//private/google-modules/touch/novatek/nt383x0:touch_nt383x0",
     "//private/google-modules/touch/parade_touch/tma525c",
     "//private/google-modules/uwb/nxp/sr100",
