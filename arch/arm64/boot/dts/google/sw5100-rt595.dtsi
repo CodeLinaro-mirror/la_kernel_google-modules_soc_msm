@@ -455,12 +455,6 @@
 	google,set-power-disable;
 };
 
-&qupv3_0 {
-	qcom,geni-to-core-vote-values = <1 76800 200000 400000 800000 800000>;
-	qcom,cpu-to-geni-vote-values = <1 76800 133200 150000 300000 300000>;
-	qcom,geni-to-ddr-vote-values = <76800 800000 1200000 1804800  2188800 76800>;
-};
-
 &sdhc1_opp_table {
 	opp-100000000 {
 		opp-peak-kBps = <500000 133332>;
